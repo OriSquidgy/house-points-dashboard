@@ -6,3 +6,8 @@ venv/
 env/
 
 service_account_key.json
+
+node_modules/
+dist/
+.cloudflare/
+.dev.vars*
