@@ -574,38 +574,6 @@ function drawChart() {
   }
 }
 
-const flagsBtn = document.getElementById("flags-btn");
-const warning = document.getElementById("mobile-warning");
-const dismissBtn = document.getElementById("dismiss-warning");
-
-flagsBtn?.addEventListener("click", () => {
-  const isMobile = window.matchMedia("(pointer: coarse)").matches;
-
-  if (isMobile) {
-    // Mobile → show popup
-    warning.classList.remove("hidden");
-  } else {
-    // Desktop → go to flags view
-    // Desktop → go to flags view
-    if (currentData) {
-        window.location.href = HouseData.urlFor(
-            "index2.html",
-            currentData.year
-        );
-    }
-  }
-});
-
-dismissBtn?.addEventListener("click", () => {
-  warning.classList.add("hidden");
-});
-
-warning?.addEventListener("click", (e) => {
-  if (e.target === warning) {
-    warning.classList.add("hidden");
-  }
-});
-
 function ordinal(n) {
   if (!n || isNaN(n)) return "";
   if (n % 100 >= 11 && n % 100 <= 13) return `${n}<sup>th</sup>`;
@@ -694,9 +662,6 @@ async function initializeDashboard() {
             );
 
             select.value = String(year);
-
-            // Enable/disable flag view
-            document.getElementById("flags-btn").disabled = false;
 
             // Update chart caption
             document.querySelector(".chart-caption")
