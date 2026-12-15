@@ -18,7 +18,7 @@ the workflow. Keep the token value out of source control.
 The deployment installs the locked dependencies, builds `dist/`, and uploads it
 with `cf`. GitHub Actions uses the Node.js version pinned in `.node-version`.
 
-Live site: https://house-points-dashboard.aayan-robins.workers.dev/
+Live site: https://house-points-dashboard.bishousepoints.workers.dev/
 
 ## Deployment settings
 
