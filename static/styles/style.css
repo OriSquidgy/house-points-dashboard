@@ -951,3 +951,57 @@ header .switch-btn:hover {
   color: white;
   font-weight: 600;
 }
+
+/* ========================================
+   YEAR SELECTOR AND REFRESH CONTROLS
+   ======================================== */
+
+.data-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 0 auto 20px;
+}
+
+.data-controls select,
+.data-controls button {
+    font: inherit;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+}
+
+.data-controls button {
+    background: #2563eb;
+    color: white;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.data-controls button:disabled,
+#flags-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#data-status {
+    color: #475569;
+    font-size: 14px;
+}
+
+#data-notice {
+    color: #92400e;
+    text-align: center;
+    margin: 0 auto 12px;
+    max-width: 900px;
+}
+
+#data-notice:empty {
+    display: none;
+}
+
+.top-banner[hidden] {
+    display: none;
+}

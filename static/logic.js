@@ -3,15 +3,9 @@
 // Keeps bottom toggles for Earned/Lost visibility.
 
 // Example DATA (replace or set window.DATA before this script runs)
-const DATA = window.DATA || {
-  houses: ['Peace','Joy','Hope','Faith'],
-  totalPoints: [2000, 2000, 2000, 2000],
-  lostPoints: [517, 517, 517, 517],
-  // links not used directly; we map house -> page below
-  links: {}
-};
+let currentData = null;
 
-const isMobile = window.matchMedia("(pointer: coarse)").matches;
+const isMobile = window.matchMedia("(max-width: 768px)").matches;
 Chart.register(ChartDataLabels);
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -47,7 +41,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   updateButtonUI();
   // tiny delay to allow CSS sizing
-  setTimeout(drawChart, 20);
+  initializeDashboard();
 });
 
 const houseIcons = {
@@ -64,7 +58,7 @@ houseIcons.Peace.src = "../static/icons/peace-flag.png";
 
 // Debug: log loading problems
 Object.entries(houseIcons).forEach(([name, img]) => {
-  img.onload  = () => console.log("Loaded icon:", name, img.naturalWidth, img.naturalHeight);
+  img.onload = () => window._houseChart?.draw();
   img.onerror = () => console.log("FAILED to load icon:", name, img.src);
 });
 
@@ -76,7 +70,7 @@ const yAxisIconPlugin = {
 
     ctx.save();
 
-    const targetH = 50;      // icon height (try 22–30)
+    const targetH = isMobile ? 32 : 50;      // icon height (try 22–30)
     const gap = isMobile ? 10 : 100;          // space between icon and the plot area
 
     y.ticks.forEach((tick, i) => {
@@ -112,10 +106,10 @@ function drawChart() {
   }
 
   // prepare data
-  const d = DATA;
-  const houses = Array.isArray(d.houses) ? d.houses.slice() : [];
-  const total = (d.totalPoints || []).map(n => Number(n) || 0);
-  const lost = (d.lostPoints || []).map(n => Number(n) || 0);
+  const d = currentData;
+  const houses = d.houses.map(h => h.house);
+  const total = d.houses.map(h => h.totalPoints);
+  const lost = d.houses.map(h => h.lostPoints);
 
   const earned = total.map((t, i) => t - (lost[i] || 0));
 
@@ -152,27 +146,49 @@ function drawChart() {
 
   // padded max so black block never flushes to viewport edge
   const rawMax = Math.max(...earnedData.map((v, i) => v + (lostData[i] || 0)));
-  const maxWithPadding = Math.ceil(rawMax * 1.06);
+  const maxWithPadding = Math.max(100, Math.ceil(rawMax * 1.06))
   const rawMin = Math.min(...earnedData.map((v, i) => v + (lostData[i] || 0)));
-  const minZoom = Math.floor(rawMin * 0.9 / 100) * 100;
+  const minZoom = isMobile ? 0 : Math.floor(rawMin * 0.9 / 100) * 100;
 
   // compute maximum font size such that text fits inside the coloured segment width
-  function computeMaxFontForSegment(chart, index, text, maxSize, minSize = 10, paddingPx = 12) {
-    const xScale = chart.scales.x;
-    const earnedVal = chart.data.datasets[0].data[index] || 0;
-    const startPx = xScale.getPixelForValue(0);
-    const endPx = xScale.getPixelForValue(earnedVal);
-    const segWidth = Math.abs(endPx - startPx);
+  function computeMaxFontForSegment(
+      chart, index, text, maxSize,
+      minSize = 10, paddingPx = 6
+  ) {
+      const xScale = chart.scales.x;
 
-    const ctx = chart.ctx;
-    for (let s = maxSize; s >= minSize; s--) {
+      if (!xScale || !chart.chartArea) return minSize;
+
+      const earnedVal = chart.data.datasets[0].data[index] || 0;
+
+      const startPx = xScale.getPixelForValue(
+          Math.max(0, xScale.min)
+      );
+
+      const endPx = xScale.getPixelForValue(earnedVal);
+
+      const segWidth = Math.max(0, endPx - startPx);
+
+      const ctx = chart.ctx;
+
       ctx.save();
-      ctx.font = `900 ${s}px Montserrat, sans-serif`;
-      const tw = ctx.measureText(String(text)).width;
+
+      let chosen = 0;
+
+      for (let s = maxSize; s >= minSize; s--) {
+          ctx.font = `900 ${s}px Montserrat, sans-serif`;
+
+          const tw = ctx.measureText(String(text)).width;
+
+          if (tw + paddingPx * 2 <= segWidth) {
+              chosen = s;
+              break;
+          }
+      }
+
       ctx.restore();
-      if (tw + paddingPx * 2 <= segWidth) return s;
-    }
-    return minSize;
+
+      return chosen;
   }
 
   // Create chart
@@ -183,43 +199,52 @@ function drawChart() {
       datasets: [
         // Earned - coloured bars
         {
-          label: 'House Points (after losses) \n (click to view events)',
+          label: 'House Points',
           data: earnedData,
           backgroundColor: colors,
           borderRadius: 14,
           datalabels: {
-            clip: isMobile,                 // clip on mobile so text can't spill out
-            color: '#ffffff',
-            anchor: 'center',            // vertically centered inside segment
-            align: isMobile ? 'center' : 'right',              // place near end of coloured segment
-            offset: isMobile ? 0 : -8,                  // shift slightly left inside the coloured segment
-            clamp: true,
-            formatter: v => v,
-            // compute whether label should be displayed and the font size that fits
-            display: function(context) {
-              try {
-                const chart = context.chart;
-                const idx = context.dataIndex;
-                const txt = context.dataset.data[idx];
-                const h = chart.canvas.clientHeight || 700;
-                const upper = Math.max(20, Math.floor(h * 0.08)); // upper bound on font
-                const chosen = computeMaxFontForSegment(chart, idx, txt, upper, 10, 10);
-                // cache chosen size
-                context.dataset._computedFontSizes = context.dataset._computedFontSizes || {};
-                context.dataset._computedFontSizes[idx] = chosen;
-                return chosen >= 10;
-              } catch (e) {
-                return true;
+              clip: true,
+              color: '#ffffff',
+
+              anchor: 'center',
+              align: 'center',
+              offset: 0,
+              clamp: true,
+
+              formatter: v => v,
+
+              display: function(context) {
+                  const value = context.dataset.data[context.dataIndex];
+
+                  if (value <= 0) return false;
+
+                  const size = computeMaxFontForSegment(
+                      context.chart,
+                      context.dataIndex,
+                      value,
+                      isMobile ? 22 : 40
+                  );
+
+                  return size >= 10;
+              },
+
+              font: function(context) {
+                  const value = context.dataset.data[context.dataIndex];
+
+                  const size = computeMaxFontForSegment(
+                      context.chart,
+                      context.dataIndex,
+                      value,
+                      isMobile ? 22 : 40
+                  );
+
+                  return {
+                      family: 'Montserrat, sans-serif',
+                      weight: '900',
+                      size: Math.max(10, size)
+                  };
               }
-            },
-            font: function(context) {
-              const ds = context.dataset;
-              const idx = context.dataIndex;
-              const computed = ds._computedFontSizes && ds._computedFontSizes[idx];
-              if (computed) return { weight: '900', size: computed };
-              const h = context.chart.canvas.clientHeight || 700;
-              return { weight: '900', size: Math.max(20, Math.floor(h * 0.06)) };
-            }
           }
         },
 
@@ -242,8 +267,8 @@ function drawChart() {
       animation: false,
       layout: {
         padding: {
-          left: isMobile ? 80 : 90,
-          right: isMobile ? 18 : 96,
+          left: isMobile ? 65 : 90,
+          right: isMobile ? 10 : 96,
           top: 12,
           bottom: 12
         }
@@ -253,7 +278,7 @@ function drawChart() {
         legend: {
           display: true,
           position: 'bottom',
-          labels: { font: { size: isMobile ? 13 : 16, weight: '700' }, boxWidth: 18, boxHeight: 12 },
+          labels: { font: { size: isMobile ? 12 : 16, weight: '700' }, boxWidth: isMobile ? 12 : 18, boxHeight: 12, padding: isMobile ? 10 : 20 },
           align: 'center'
         },
         datalabels: { display: true },
@@ -264,7 +289,7 @@ function drawChart() {
         x: {
           stacked: true,
           min: minZoom,                 
-          max: maxWithPadding - 75,
+          max: Math.max(rawMax + 1, maxWithPadding - 75),
           ticks: { font: { size: 14 }, color: '#333', precision: 0 },
           grid: { color: 'rgba(0,0,0,0.06)' }
         },
@@ -282,7 +307,7 @@ function drawChart() {
         const idx = elements[0].index;
         const house = labels[idx];
         const target = linkMap[house] || pageMap[house] || null;
-        if (target) window.location.href = target;
+        if (target && currentData) window.location.href = HouseData.urlFor(target, currentData.year);
       },
 
       onResize: (chart) => {
@@ -303,7 +328,7 @@ function drawChart() {
   if (btnLost) btnLost.classList.toggle('active', !window._houseChart.getDatasetMeta(1).hidden);
 
   try {
-    const ev = window.EVENTS;
+    const ev = currentData.events;
     if (!ev) return;
 
     const container = document.getElementById("eventResults");
@@ -333,29 +358,29 @@ function drawChart() {
     `;
     container.appendChild(searchBar);
 
-    // Parse dd/mm/yyyy
+    // Parse dd/mm/yyyy, allowing missing dates
     const parseDMY = (str) => {
-      const [d, m, y] = str.split("/").map(Number);
-      return new Date(y, m - 1, d);
+        if (!str) return 0;
+
+        const [d, m, y] = String(str)
+            .split("/")
+            .map(Number);
+
+        return new Date(y, m - 1, d).getTime() || 0;
     };
 
-    // Build row objects
-    let rows = (ev.dates || []).map((date, i) => ({
-      date,
-      dateObj: parseDMY(date),
-      eventName: ev.events[i],
-      category: ev.category[i],
-      gender: ev.gender[i],
-      house: ev.houses[i],
-      points: ev.points[i],
-      place: ev.places[i]
+    // Build event objects from JSON
+    const rows = ev.map(e => ({
+        ...e,
+        eventName: e.event,
+        dateObj: parseDMY(e.date)
     }));
 
     // Sort by most recent → oldest
     rows.sort((a, b) => b.dateObj - a.dateObj);
 
     // Group by event title
-    const groups = {};
+    const groups = Object.create(null);
     rows.forEach(r => {
       let key;
       if (["MS", "HS", "ES", "EY", "MS/HS", "Group 1", "Group 2", "Group 3", "Group 4"].includes(r.category)) {
@@ -378,7 +403,22 @@ function drawChart() {
       "EY","ES","MS","HS","MS/HS","All House", "PP Group A", "PP Group B", "LKG Group A", "LKG Group B", "LKG Group C", "LKG Group D", "UKG Group A", "UKG Group B", "UKG Group C", "G1 Group A", "G1 Group B", "G1 Group C", "G2 Group A", "G2 Group B", "G2 Group C", "G3 Group A", "G3 Group B", "G3 Group C", "G3 Group D"
     ];
 
-    const categoryBuckets = {};
+    // Include any categories not already in CATEGORY_ORDER
+    for (const cat of [...new Set(
+        rows.map(r => r.category)
+    )].sort((a, b) =>
+        String(a).localeCompare(
+            String(b),
+            undefined,
+            { numeric: true }
+        )
+    )) {
+        if (!CATEGORY_ORDER.includes(cat)) {
+            CATEGORY_ORDER.push(cat);
+        }
+    }
+
+    const categoryBuckets = Object.create(null);
     CATEGORY_ORDER.forEach(c => categoryBuckets[c] = []);
 
     Object.entries(groups).forEach(([key, events]) => {
@@ -393,19 +433,26 @@ function drawChart() {
     const heading = document.createElement("h2");
     heading.textContent = "Event Results (events are updated after their respective prize distribution)";
     container.appendChild(heading);
+    if (!rows.length) {
+        const empty = document.createElement("p");
+
+        empty.textContent = "No event results published yet.";
+
+        container.appendChild(empty);
+
+        if (!rows.length) {
+            const empty = document.createElement("p");
+
+            empty.textContent = "No event results published yet.";
+
+            container.appendChild(empty);
+        }
+    }
 
     // Accordion wrapper (matches peace.html structure)
     const accordion = document.createElement("section");
     accordion.className = "accordion";
     container.appendChild(accordion);
-
-    // Make newest groups appear first (since rows are already sorted newest→oldest,
-    // the first row inside each group is newest; but we also want group ordering by newest)
-    const keys = Object.keys(groups).sort((a, b) => {
-      const aDate = groups[a][0]?.dateObj?.getTime?.() ?? 0;
-      const bDate = groups[b][0]?.dateObj?.getTime?.() ?? 0;
-      return bDate - aDate;
-    });
 
     CATEGORY_ORDER.forEach(cat => {
       const items = categoryBuckets[cat];
@@ -418,7 +465,9 @@ function drawChart() {
       header.className = "typeHeader";
       header.innerHTML = `
         <div class="title">
-          ${cat === "All House" ? "All House" : `Category ${cat}`}
+          ${currentData.year === 2026 || cat === "All House"
+              ? escapeHtml(cat)
+              : `Category ${escapeHtml(cat)}`}
         </div>
         <div class="meta">${items.length} events</div>
       `;
@@ -456,8 +505,10 @@ function drawChart() {
         const subBody = document.createElement("div");
         subBody.className = "typeBody";
 
-        events.forEach(r => {
-          const row = document.createElement("div");
+        events.slice().sort(
+            (a, b) => parseInt(a.place) - parseInt(b.place)
+        ).forEach(r => {
+            const row = document.createElement("div");
           row.className = "eventRow";
 
           const placeNum = parseInt(r.place);
@@ -503,8 +554,7 @@ function drawChart() {
     searchInput.addEventListener("input", () => {
       const q = searchInput.value.toLowerCase();
       panels.forEach(panel => {
-        panel.style.display =
-          panel.innerText.toLowerCase().includes(q) ? "" : "none";
+        panel.style.display = panel.textContent.toLowerCase().includes(q) ? "" : "none";
       });
     });
 
@@ -536,7 +586,13 @@ flagsBtn?.addEventListener("click", () => {
     warning.classList.remove("hidden");
   } else {
     // Desktop → go to flags view
-    window.location.href = "index2.html";
+    // Desktop → go to flags view
+    if (currentData) {
+        window.location.href = HouseData.urlFor(
+            "index2.html",
+            currentData.year
+        );
+    }
   }
 });
 
@@ -597,3 +653,155 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") closePanel();
   });
 });
+
+// ========================================
+// DATA LOADING AND YEAR MANAGEMENT
+// ========================================
+
+async function initializeDashboard() {
+
+    const select = document.getElementById("year-select");
+    const refresh = document.getElementById("refresh-data");
+    const status = document.getElementById("data-status");
+
+    let config;
+
+    // Retrieve and display a particular year
+    async function update(year) {
+
+        select.disabled = true;
+        refresh.disabled = true;
+
+        status.textContent = `Loading ${year} data...`;
+
+        try {
+
+            // Retrieve JSON
+            const next = await HouseData.load(year);
+
+            const firstLoad = !currentData;
+
+            currentData = next;
+
+            // Redraw chart and event results
+            drawChart();
+
+            // Store the selected year in the URL
+            history.replaceState(
+                null,
+                "",
+                HouseData.urlFor(location.href, year)
+            );
+
+            select.value = String(year);
+
+            // Enable/disable flag view
+            document.getElementById("flags-btn").disabled = false;
+
+            // Update chart caption
+            document.querySelector(".chart-caption")
+                .textContent = "Click the bars!";
+
+            // Historical victory banner
+            document.querySelector(".top-banner").hidden =
+                year !== 2025;
+
+            // Historical popup
+            if (year !== 2025) {
+                document.getElementById("popup-overlay")
+                    .style.display = "none";
+            } else if (firstLoad) {
+                document.getElementById("popup-overlay")
+                    .style.display = "flex";
+            }
+
+            // Display export timestamp
+            if (
+                next.lastUpdated &&
+                !isNaN(Date.parse(next.lastUpdated))
+            ) {
+                status.textContent =
+                    "Data last updated: " +
+                    new Date(next.lastUpdated)
+                        .toLocaleString();
+            } else {
+                status.textContent =
+                    "Data loaded (timestamp unavailable)";
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+            // Retain existing selection if fetching fails
+            if (currentData) {
+                select.value = String(currentData.year);
+            }
+
+            status.textContent =
+                "Could not load data. " +
+                (currentData
+                    ? `Showing ${currentData.year}. `
+                    : "") +
+                "Try Refresh Data.";
+
+        } finally {
+
+            select.disabled = !config;
+            refresh.disabled = false;
+
+        }
+    }
+
+    // Initial dashboard startup
+    async function start() {
+
+        try {
+
+            config = await HouseData.config();
+
+            // Populate dropdown with available years
+            select.replaceChildren(
+                ...config.years.map(
+                    year => new Option(year, year)
+                )
+            );
+
+            // Determine the initial selected year
+            select.value = String(
+                HouseData.selected(config)
+            );
+
+            await update(Number(select.value));
+
+        } catch (error) {
+
+            console.error(error);
+
+            status.textContent =
+                "Could not load year configuration. Try Refresh Data.";
+
+            refresh.disabled = false;
+
+        }
+    }
+
+    // Year dropdown
+    select.addEventListener("change", () => {
+        update(Number(select.value));
+    });
+
+    // Refresh Data button
+    refresh.addEventListener("click", () => {
+
+        if (config) {
+            update(Number(select.value));
+        } else {
+            start();
+        }
+
+    });
+
+    // Start the dashboard
+    await start();
+}

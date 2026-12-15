@@ -1,28 +1,29 @@
-// static/logic2.js — place poles explicitly, position flags relative to poles
-window.addEventListener("DOMContentLoaded", () => {
-  const palette = { Joy: 'DC2626', Peace: '1E3A8A', Faith: 'FACC15', Hope: '16A34A' };
+let currentData = null;
 
-  if (!window.DATA || !Array.isArray(DATA.houses)) {
-    console.error('DATA.houses not found or invalid. Make sure data.js is loaded before this script.');
-    return;
-  }
+// Render flags using the selected year's JSON
+function drawFlags() {
 
-  const data = DATA.houses.map((h, i) => {
-    const totalPoints = Number(DATA.totalPoints?.[i] ?? 0);
-    const lostPoints  = Number(DATA.lostPoints?.[i] ?? 0);
-    return {
-      house: h,
-      points: Math.max(0, totalPoints - lostPoints),
-      total: Math.max(0, totalPoints),
-      color: palette[h] ?? '999999',
-      link: (DATA.links && DATA.links[h]) || '#'
-    };
-  });
+  if (!currentData) return;
+
+  const palette = {
+    Joy: 'DC2626',
+    Peace: '1E3A8A',
+    Faith: 'FACC15',
+    Hope: '16A34A'
+  };
+
+  const data = currentData.houses.map(h => ({
+    house: h.house,
+    points: Math.max(0, h.totalPoints - h.lostPoints),
+    total: h.totalPoints,
+    color: palette[h.house] ?? '999999',
+    link: h.link || '#'
+  }));
 
   // Sort by points descending
   data.sort((a, b) => b.points - a.points);
 
-  const isMobile = window.matchMedia('(pointer: coarse)').matches;
+  const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
   // layout constants
   const poleH   = isMobile ? 320 : 440;
@@ -33,8 +34,11 @@ window.addEventListener("DOMContentLoaded", () => {
   const poleOffsetY = isMobile ? 110 : 150;
   const poleWidth = 6;
 
-  const GAP_PER_POINT = 7; // 10px gap per point difference
+  const pointSpread = (data[0]?.points ?? 0) - (data[data.length - 1]?.points ?? 0);
 
+  const availableHeight = poleH - flagH - topSafe - 8;
+
+  const GAP_PER_POINT = pointSpread > 0 ? Math.min(7, availableHeight / pointSpread) : 0;
   const row = document.getElementById('row');
   row.innerHTML = '';
 
@@ -71,7 +75,7 @@ window.addEventListener("DOMContentLoaded", () => {
     prevPoints = d.points;
 
     // base vertical position (top-down)
-    let y = ground + poleH - cumulativeGap;
+    let y = ground + poleH - flagH / 2 - topSafe - cumulativeGap;
 
     // clamp
     const minY = ground + flagH / 2 + 8;
@@ -106,8 +110,16 @@ window.addEventListener("DOMContentLoaded", () => {
     badge.style.fontWeight = '800';
     flag.appendChild(badge);
 
+    flag.disabled = false;
+    flag.style.cursor = 'pointer';
+
     flag.addEventListener('click', () => {
-      if (d.link && d.link !== '#') window.location.href = d.link;
+        if (currentData && d.link && d.link !== '#') {
+            window.location.href = HouseData.urlFor(
+                d.link,
+                currentData.year
+            );
+        }
     });
 
     col.appendChild(flag);
@@ -133,12 +145,12 @@ window.addEventListener("DOMContentLoaded", () => {
     `;
     col.appendChild(groundLbl);
   });
-});
+}
 
 // --- EVENT RESULTS SECTION (same as bar view) ---
-window.addEventListener("DOMContentLoaded", () => {
+function renderEvents() {
   try {
-    const ev = window.EVENTS;
+    const ev = currentData?.events;
     if (!ev) return;
 
     const container = document.getElementById("eventResults");
@@ -168,29 +180,29 @@ window.addEventListener("DOMContentLoaded", () => {
     `;
     container.appendChild(searchBar);
 
-    // Parse dd/mm/yyyy
+    // Parse dd/mm/yyyy, allowing missing dates
     const parseDMY = (str) => {
-      const [d, m, y] = str.split("/").map(Number);
-      return new Date(y, m - 1, d);
+      if (!str) return 0;
+
+      const [d, m, y] = String(str)
+        .split("/")
+        .map(Number);
+
+      return new Date(y, m - 1, d).getTime() || 0;
     };
 
-    // Build row objects
-    let rows = (ev.dates || []).map((date, i) => ({
-      date,
-      dateObj: parseDMY(date),
-      eventName: ev.events[i],
-      category: ev.category[i],
-      gender: ev.gender[i],
-      house: ev.houses[i],
-      points: ev.points[i],
-      place: ev.places[i]
+    // Build event objects from JSON
+    const rows = ev.map(e => ({
+      ...e,
+      eventName: e.event,
+      dateObj: parseDMY(e.date)
     }));
 
     // Sort by most recent → oldest
     rows.sort((a, b) => b.dateObj - a.dateObj);
 
     // Group by event title
-    const groups = {};
+    const groups = Object.create(null);
     rows.forEach(r => {
       let key;
       if (["MS", "HS", "ES", "EY", "MS/HS", "Group 1", "Group 2", "Group 3", "Group 4"].includes(r.category)) {
@@ -213,7 +225,24 @@ window.addEventListener("DOMContentLoaded", () => {
       "EY","ES","MS","HS","MS/HS","All House"
     ];
 
-    const categoryBuckets = {};
+    // Automatically include new categories
+    const extraCategories = [...new Set(
+      rows.map(r => r.category)
+    )].sort((a, b) =>
+      String(a).localeCompare(
+        String(b),
+        undefined,
+        { numeric: true }
+      )
+    );
+
+    for (const cat of extraCategories) {
+      if (!CATEGORY_ORDER.includes(cat)) {
+        CATEGORY_ORDER.push(cat);
+      }
+    }
+
+    const categoryBuckets = Object.create(null);
     CATEGORY_ORDER.forEach(c => categoryBuckets[c] = []);
 
     Object.entries(groups).forEach(([key, events]) => {
@@ -228,19 +257,18 @@ window.addEventListener("DOMContentLoaded", () => {
     const heading = document.createElement("h2");
     heading.textContent = "Event Results (events are updated after their respective prize distribution)";
     container.appendChild(heading);
+    if (!rows.length) {
+      const empty = document.createElement("p");
+
+      empty.textContent = "No event results published yet.";
+
+      container.appendChild(empty);
+    }
 
     // Accordion wrapper (matches peace.html structure)
     const accordion = document.createElement("section");
     accordion.className = "accordion";
     container.appendChild(accordion);
-
-    // Make newest groups appear first (since rows are already sorted newest→oldest,
-    // the first row inside each group is newest; but we also want group ordering by newest)
-    const keys = Object.keys(groups).sort((a, b) => {
-      const aDate = groups[a][0]?.dateObj?.getTime?.() ?? 0;
-      const bDate = groups[b][0]?.dateObj?.getTime?.() ?? 0;
-      return bDate - aDate;
-    });
 
     CATEGORY_ORDER.forEach(cat => {
       const items = categoryBuckets[cat];
@@ -253,7 +281,9 @@ window.addEventListener("DOMContentLoaded", () => {
       header.className = "typeHeader";
       header.innerHTML = `
         <div class="title">
-          ${cat === "All House" ? "All House" : `Category ${cat}`}
+          ${currentData.year === 2026 || cat === "All House"
+              ? escapeHtml(cat)
+              : `Category ${escapeHtml(cat)}`}
         </div>
         <div class="meta">${items.length} events</div>
       `;
@@ -291,7 +321,9 @@ window.addEventListener("DOMContentLoaded", () => {
         const subBody = document.createElement("div");
         subBody.className = "typeBody";
 
-        events.forEach(r => {
+        events.slice().sort(
+          (a, b) => parseInt(a.place) - parseInt(b.place)
+        ).forEach(r => {
           const row = document.createElement("div");
           row.className = "eventRow";
 
@@ -339,7 +371,7 @@ window.addEventListener("DOMContentLoaded", () => {
       const q = searchInput.value.toLowerCase();
       panels.forEach(panel => {
         panel.style.display =
-          panel.innerText.toLowerCase().includes(q) ? "" : "none";
+          panel.textContent.toLowerCase().includes(q) ? "" : "none";
       });
     });
 
@@ -356,8 +388,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
   } catch (e) {
     console.error("Error building event results:", e);
+    throw e
   }
-});
+}
 
 function ordinal(n) {
   if (!n || isNaN(n)) return "";
@@ -405,3 +438,184 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") closePanel();
   });
 });
+
+// ========================================
+// DATA LOADING AND YEAR MANAGEMENT
+// ========================================
+
+async function initializeDashboard() {
+
+  const select = document.getElementById("year-select");
+  const refresh = document.getElementById("refresh-data");
+  const status = document.getElementById("data-status");
+  const barBtn = document.getElementById("bar-btn");
+
+  let config;
+
+  async function update(year) {
+
+    select.disabled = true;
+    refresh.disabled = true;
+
+    status.textContent = `Loading ${year} data ...`;
+
+    const previous = currentData;
+
+    try {
+
+      const next = await HouseData.load(year);
+      const firstLoad = !currentData;
+
+      currentData = next;
+
+      // Render both sections
+      drawFlags();
+      renderEvents();
+
+      // Preserve selected year in URL
+      history.replaceState(
+        null,
+        "",
+        HouseData.urlFor(location.href, year)
+      );
+
+      select.value = String(year);
+
+      // Update flag caption
+      document.querySelector(".chart-caption")
+        .textContent = "Click the flags!";
+
+      // Historical banner
+      document.querySelector(".top-banner").hidden =
+        year !== 2025;
+
+      // Historical popup
+      if (year !== 2025) {
+        document.getElementById("popup-overlay")
+          .style.display = "none";
+      } else if (firstLoad) {
+        document.getElementById("popup-overlay")
+          .style.display = "flex";
+      }
+
+      // Timestamp
+      if (
+        next.lastUpdated &&
+        !isNaN(Date.parse(next.lastUpdated))
+      ) {
+        status.textContent =
+          "Data last updated: " +
+          new Date(next.lastUpdated).toLocaleString();
+      } else {
+        status.textContent =
+          "Data loaded (timestamp unavailable)";
+      }
+
+    } catch (error) {
+
+      console.error(error);
+
+      // Restore the previous data if rendering fails
+      currentData = previous;
+
+      if (previous) {
+        select.value = String(previous.year);
+
+        try {
+          drawFlags();
+          renderEvents();
+        } catch (restoreError) {
+          console.error(restoreError);
+        }
+      } else {
+        document.getElementById("row").replaceChildren();
+        document.getElementById("eventResults").replaceChildren();
+      }
+
+      status.textContent =
+        "Could not load data. " +
+        (currentData
+          ? `Showing ${currentData.year}. `
+          : "") +
+        "Try Refresh Data.";
+
+    } finally {
+
+      select.disabled = !config;
+      refresh.disabled = false;
+
+    }
+  }
+
+  async function start() {
+
+    select.disabled = true;
+    refresh.disabled = true;
+
+    try {
+
+      config = await HouseData.config();
+
+      select.replaceChildren(
+        ...config.years.map(
+          year => new Option(year, year)
+        )
+      );
+
+      select.value = String(
+        HouseData.selected(config)
+      );
+
+      await update(Number(select.value));
+
+    } catch (error) {
+
+      console.error(error);
+
+      status.textContent =
+        "Could not load year configuration. Try Refresh Data.";
+
+      refresh.disabled = false;
+
+    }
+  }
+
+  // Year switching
+  select.addEventListener("change", () => {
+    update(Number(select.value));
+  });
+
+  // Refresh data
+  refresh.addEventListener("click", () => {
+
+    if (config) {
+      update(Number(select.value));
+    } else {
+      start();
+    }
+
+  });
+
+  // Switch to bar dashboard
+  barBtn.addEventListener("click", () => {
+
+    const year = currentData?.year ??
+      Number(
+        new URL(location.href)
+          .searchParams.get("year")
+      );
+
+    window.location.href = year
+      ? HouseData.urlFor("index.html", year)
+      : "index.html";
+
+  });
+
+  await start();
+}
+
+// Initialize once when the website opens
+document.addEventListener(
+  "DOMContentLoaded",
+  initializeDashboard
+);

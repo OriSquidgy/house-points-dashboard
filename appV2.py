@@ -1,164 +1,177 @@
 import gspread
 import json
+import argparse
+from pathlib import Path
+from datetime import datetime, timezone
+from validation import (
+    validate,
+    read_records,
+    points,
+    HOUSE_HEADERS,
+    EVENT_HEADERS
+)
 
-# Connect to Google Sheets
-scope = ["https://spreadsheets.google.com/feeds",
-         "https://www.googleapis.com/auth/drive"]
-client = gspread.service_account(filename="service_account_key.json")
+# ---------------- CONFIGURATION ----------------
 
-SHEET = client.open("House Dashboard Test Data")
-houses_sheet = SHEET.worksheet("Houses")
-events_sheet = SHEET.worksheet("Events")
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
 
-
-rows = houses_sheet.get_all_records()
-houses = [row["House"] for row in rows]
-totalPoints = [row["Points"] for row in rows]
-links = {row["House"]: row.get("Link", "#") for row in rows}
-lostPoints = [row["Lost"] for row in rows]
-data = {
-    "houses": houses,
-    "totalPoints": totalPoints,
-    "lostPoints": lostPoints,
-    "links": links
+SPREADSHEETS = {
+    2025: "180Mc_d-qgf0juVqv3O6ORBffixqyvNuWABs7kSpxfPk",
+    2026: "1xjScSCFZOAyxlV65F2Siei2GRdugB8gK8ENvMmp7HAA"
 }
 
-with open("data.js", "w", encoding="utf-8") as file:
-    file.write("window.DATA = ")
-    json.dump(data, file, indent=4)
-    file.write(";\n")
+VALID_HOUSES = {"Joy", "Peace", "Faith", "Hope"}
 
+# ---------------- GOOGLE SHEETS ----------------
 
-events = events_sheet.get_all_records()
-dates = [event["Date"] for event in events]
-names = [event["Event"] for event in events]
-category = [event["Category"] for event in events]
-gender = [event["Girls/Boys"] for event in events]
-houses = [event["House"] for event in events]
-points = [event["Points"] for event in events]
-places = [event["Place"] for event in events]
-ev_type = [event["Type"] for event in events]
-event_data = {
-    "dates": dates,
-    "events": names,
-    "category": category,
-    "gender": gender,
-    "houses": houses,
-    "points": points,
-    "places": places,
-    "types": ev_type
-}
-with open("events.js", "w", encoding="utf-8") as file:
-    file.write("window.EVENTS = ")
-    json.dump(event_data, file, indent=4)
-    file.write(";\n")
+client = gspread.service_account(
+    filename=str(BASE_DIR / "service_account_key.json")
+)
 
-joy_info = [[] for _ in range(6)]
+# ---------------- DATA RETRIEVAL ----------------
 
-hope_info = [[] for _ in range(6)]
-
-faith_info = [[] for _ in range(6)]
-
-peace_info = [[] for _ in range(6)]
-
-counter = 0
-info = [[[] for _ in range(7)] for h in range(4)]
-for house in houses:
-    h = house.upper()
-    match h:
-        case "JOY": idx = 0
-        case "HOPE": idx = 1
-        case "FAITH": idx = 2
-        case "PEACE": idx = 3
-
-    house_info = info[idx]
-    house_info[0].append(dates[counter])
-    house_info[1].append(names[counter])
-    house_info[2].append(category[counter])
-    house_info[3].append(gender[counter])
-    house_info[4].append(points[counter])
-    house_info[5].append(places[counter])
-    house_info[6].append(ev_type[counter])
-    counter += 1
-
-joy_data = {
-    "dates": info[0][0],
-    "events": info[0][1],
-    "category": info[0][2],
-    "gender": info[0][3],
-    "points": info[0][4],
-    "places": info[0][5],
-    "types": info[0][6]
-}
-
-hope_data = {
-    "dates": info[1][0],
-    "events": info[1][1],
-    "category": info[1][2],
-    "gender": info[1][3],
-    "points": info[1][4],
-    "places": info[1][5],
-    "types": info[1][6]
-}
-
-faith_data = {
-    "dates": info[2][0],
-    "events": info[2][1],
-    "category": info[2][2],
-    "gender": info[2][3],
-    "points": info[2][4],
-    "places": info[2][5],
-    "types": info[2][6]
-}
-
-peace_data = {
-    "dates": info[3][0],
-    "events": info[3][1],
-    "category": info[3][2],
-    "gender": info[3][3],
-    "points": info[3][4],
-    "places": info[3][5],
-    "types": info[3][6]
-}
-
-with open("joy.js", "w", encoding="utf-8") as file:
-    file.write("window.EVENTS =")
-    json.dump(joy_data, file, indent=4)
-    file.write(";\n")
-
-with open("hope.js", "w", encoding="utf-8") as file:
-    file.write("window.EVENTS =")
-    json.dump(hope_data, file, indent=4)
-    file.write(";\n")
-
-with open("faith.js", "w", encoding="utf-8") as file:
-    file.write("window.EVENTS =")
-    json.dump(faith_data, file, indent=4)
-    file.write(";\n")
-
-with open("peace.js", "w", encoding="utf-8") as file:
-    file.write("window.EVENTS =")
-    json.dump(peace_data, file, indent=4)
-    file.write(";\n")
-
-
-"""
-@app.get("/api/points/flag")
-def house_points_flag():
-    rows = houses_sheet.get_all_records()
+def get_houses(sheet):
+    rows = read_records(sheet.worksheet("Houses"), HOUSE_HEADERS)
     houses = []
+
     for row in rows:
         houses.append({
             "house": row["House"],
-            "points": int(row["Points"]),
-            "lost": int(row["Lost"]),
-            "total": int(row["Points"]) + int(row["Lost"]),
-            "color": row.get("Color", "gray"),
-            "link": row.get("Link", "#")
+            "totalPoints": points(row["Points"], row["House"], allow_blank=True),
+            "lostPoints": points(row["Lost"], row["House"], allow_blank=True),
+            "color": "#" + str(row["Color"]).lstrip("#"),
+            "link": row["Link"]
         })
-    return jsonify(houses)
-    
-if __name__ == "__main__":
-    app.run(debug=True)
 
-"""
+    return houses
+
+
+def get_events(sheet):
+    rows = read_records(sheet.worksheet("Events"), EVENT_HEADERS)
+    events = []
+
+    for row in rows:
+
+        # Ignore completely empty rows
+        if not row["Event"]:
+            continue
+
+        # Ignore results that have not been entered yet
+        if not row["House"] or row["Points"] == "":
+            if row["House"] or row["Points"] != "":
+                print(
+                    f"WARNING: Incomplete result: "
+                    f"{row['Event']} - {row['Category']} "
+                    f"- {row['Girls/Boys']}"
+                )
+            continue
+
+        events.append({
+            "date": row["Date"] or None,
+            "event": row["Event"],
+            "category": row["Category"],
+            "gender": row["Girls/Boys"],
+            "house": row["House"],
+            "points": points(row["Points"], row["Event"]),
+            "place": row["Place"],
+            "type": row["Type"]
+        })
+
+    return events
+
+# ---------------- JSON EXPORT ----------------
+
+def export_year(year):
+    print(f"\nRetrieving data for {year}...")
+
+    sheet = client.open_by_key(SPREADSHEETS[year])
+
+    print(f"Spreadsheet: {sheet.title}")
+
+    houses = get_houses(sheet)
+    events = get_events(sheet)
+
+    errors, warnings = validate(houses, events)
+
+    for warning in warnings:
+        print(f"WARNING: {warning}")
+
+    for error in errors:
+        print(f"ERROR: {error}")
+
+    if errors:
+        raise ValueError(
+            f"Validation failed for {year}. "
+            "Existing JSON has not been overwritten."
+        )
+
+    print(
+        f"Validation passed with "
+        f"{len(warnings)} warning(s)."
+    )
+
+    data = {
+        "year": year,
+        "houses": houses,
+        "events": events
+    }
+
+    DATA_DIR.mkdir(exist_ok=True)
+    output_file = DATA_DIR / f"{year}.json"
+
+    # Avoid changing the timestamp if the data is unchanged
+    if output_file.exists():
+        with open(output_file, "r", encoding="utf-8") as file:
+            previous = json.load(file)
+
+        previous.pop("lastUpdated", None)
+
+        if previous == data:
+            print("No changes detected.")
+            return
+
+    data["lastUpdated"] = datetime.now(
+        timezone.utc
+    ).isoformat()
+
+    # Write to a temporary file before replacing the old data
+    temp_file = output_file.with_suffix(".tmp")
+
+    with open(temp_file, "w", encoding="utf-8") as file:
+        json.dump(data, file, indent=4, ensure_ascii=False)
+
+    temp_file.replace(output_file)
+
+    print(f"Houses: {len(houses)}")
+    print(f"Event results: {len(events)}")
+    print(f"Saved to: {output_file}")
+
+# ---------------- COMMAND LINE ----------------
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "year",
+        nargs="?",
+        type=int,
+        choices=sorted(SPREADSHEETS)
+    )
+
+    parser.add_argument(
+        "--all",
+        action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    if args.all:
+        for year in sorted(SPREADSHEETS):
+            export_year(year)
+
+    elif args.year is not None:
+        export_year(args.year)
+
+    else:
+        parser.error("Specify a year or use --all.")

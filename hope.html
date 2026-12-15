@@ -464,9 +464,87 @@
     }
     .modalBtn:hover{ transform: translateY(-1px); }
 
+    /* DATA CONTROLS */
+
+    .data-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        margin: 0 0 20px;
+    }
+
+    .data-controls select,
+    .data-controls button {
+        font: inherit;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .data-controls button {
+        background: #2563eb;
+        color: white;
+        cursor: pointer;
+        font-weight: 700;
+    }
+
+    .data-controls button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    #data-status {
+        color: var(--muted);
+        font-size: 13px;
+    }
+
+    /* Prevent chart overflow */
+
+    .barsArea {
+        position: relative;
+        min-width: 0;
+        flex: 1 1 60%;
+    }
+
+    .badge {
+        flex-shrink: 0;
+    }
+
+    .eventTitle {
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1000px) {
+
+        .barsArea {
+            flex: none;
+            width: 100%;
+        }
+
+    }
+
+    @media (max-width: 600px) {
+
+        .data-controls {
+            gap: 8px;
+        }
+
+        #data-status {
+            flex-basis: 100%;
+        }
+
+        .eventRight {
+            min-width: 65px;
+            flex-shrink: 0;
+        }
+
+    }
+
   </style>
 </head>
-<body>
+<body data-house="Hope">
   <div class="topbar">
     <a class="backBtn" href="templates/index.html" id="backBtn" title="Back to index">← Back</a>
   </div>
@@ -477,8 +555,26 @@
         <h1 class="pageTitle">Hope — Events by Type</h1>
         <div class="pageSub">Type totals and event breakdown. Click a type to expand; click a category to open its events.</div>
       </div>
+
       <div style="min-width:220px"></div>
     </header>
+
+    <div class="data-controls">
+
+      <label for="year-select">Year</label>
+
+      <select id="year-select" disabled></select>
+
+      <button id="refresh-data" type="button" disabled>
+          Refresh Data
+      </button>
+
+      <span id="data-status" role="status">
+          Loading data...
+      </span>
+
+    </div>
+
 
     <section class="chartCard" aria-label="Type totals charts">
       <div class="chartInner">
@@ -507,399 +603,23 @@
     <div class="modalCard">
       <div class="modalTitle" id="otherModalTitle">About “Other (untracked)”</div>
       <div class="modalText">
-        We don’t have an exact breakup of these points yet — don’t worry, they aren’t made up.
-        They come from real events that haven’t been entered with full detail.
+          These points are included in the official house total,
+          but do not have an individual event breakdown
+          on the dashboard.
       </div>
       <button id="closeOtherModal" class="modalBtn">Got it</button>
     </div>
   </div>
 
-
   <!-- Chart.js + DataLabels -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
-  <script src="data.js?v=20123"></script>
-  <script src="hope.js?v=20123"></script>
-  <script>
-    Chart.register(ChartDataLabels);
 
-    const KNOWN_TYPES = ['Culture','Track','Field','Sports','Deco','March-Past','Drill'];
-    const noGenderLabel = ['Drill', 'Deco', 'March Past']
-    const CATEGORY_LETTERS = ['a','b','c','d','e','f'];
+  <script src="static/data-loader.js?v=20261214-2"></script>
 
-    const houseTotalEl = document.getElementById('houseTotal');
-    const typeRowsEl = document.getElementById('typeRows');
-    const eventsAccordion = document.getElementById('eventsAccordion');
-    const canvas = document.getElementById('bigBars');
+  <script src="house.js?v=20261214"></script>
 
-    async function loadData() {
-      if (window.EVENTS) {
-        return window.EVENTS;   // hope.js data
-      } else {
-        console.error("hope.js did not load.");
-        return { events: [], points: [], types: [], category: [] };
-      }
-    }
-
-    // Build paired event objects with type and category (assign random where missing)
-    function preparePaired(data){
-      const ev = Array.isArray(data.events) ? data.events.slice() : [];
-      const pts = Array.isArray(data.points) ? data.points.slice() : [];
-      const typesArr = Array.isArray(data.types) ? data.types.slice() : null;
-      const catsArr = Array.isArray(data.category) ? data.category.slice() : null;
-      const placesArr = Array.isArray(data.places)   ? data.places.slice()   : null;
-      const genderArr = Array.isArray(data.gender) ? data.gender.slice() : null;
-      const maxLen = Math.max(ev.length, pts.length);
-      const out = [];
-      for (let i=0;i<maxLen;i++){
-        const label = ev[i] != null ? String(ev[i]) : `Event ${i+1}`;
-        const value = Number(pts[i]) || 0;
-        let type = typesArr && typesArr[i] ? String(typesArr[i]) : null;
-        if (!type) type = KNOWN_TYPES[Math.floor(Math.random()*KNOWN_TYPES.length)];
-        let category = catsArr && catsArr[i] ? String(catsArr[i]) : null;
-        if (!category && ['Track','Field','Sports'].includes(type)) {
-          category = CATEGORY_LETTERS[Math.floor(Math.random()*CATEGORY_LETTERS.length)];
-        }
-        if (category) category = String(category);
-        const place = placesArr && placesArr[i] ? String(placesArr[i]) : '';
-        const gender = genderArr && genderArr[i] ? String(genderArr[i]) : '';
-        out.push({ label, value, type, category, place, gender });
-      }
-      if (out.length === 0) out.push({ label: 'No events', value: 0, type: KNOWN_TYPES[0], category: null });
-      return out;
-    }
-
-    function groupByType(paired){
-      const groups = {};
-      for (const p of paired){
-        if (!groups[p.type]) groups[p.type] = [];
-        groups[p.type].push(p);
-      }
-      return groups;
-    }
-
-    function getColorForType(type){
-      const map = {
-        'Culture': 'hsl(285,70%,48%)',
-        'Track': 'hsl(210,80%,44%)',
-        'Field': 'hsl(197,78%,40%)',
-        'Sports': 'hsl(150,68%,35%)',
-        'Deco': 'hsl(28,85%,48%)',
-        'March-Past': 'hsl(18,85%,46%)',
-        'Drill': 'hsl(255,60%,44%)'
-      };
-      return map[type] || 'hsl(216,68%,36%)';
-    }
-
-    // Render the big bars: one large horizontal bar per type (sorted desc)
-    function renderBars(groups){
-      const items = Object.keys(groups).map(t => ({ type: t, total: groups[t].reduce((s,i)=>s+i.value,0) }));
-      items.sort((a,b)=> b.total - a.total);
-
-      const labels = items.map(i => i.type);
-      const data = items.map(i => i.total);
-      const colors = items.map(i => getColorForType(i.type));
-      const isMobile = window.matchMedia("(pointer: coarse)").matches;
-
-      // height calculation: ~64px per bar for comfortable spacing
-      const perBar = isMobile ? 74 : 64;
-      const targetHeight = Math.max(perBar * labels.length, isMobile ? 280 : 220);
-      canvas.style.height = targetHeight + 'px';
-
-      if (window._barsChart) try { window._barsChart.destroy(); } catch(e){}
-
-      window._barsChart = new Chart(canvas.getContext('2d'), {
-        type: 'bar',
-        data: { labels, datasets: [{ data, backgroundColor: colors, borderRadius: 10, barThickness: Math.min(45, Math.floor(targetHeight / (labels.length * 1.18))) }] },
-        options: {
-          indexAxis: 'y',
-          maintainAspectRatio: false,
-          responsive: true,
-          animation: false,
-          layout: { padding: isMobile ? { left: 18, right: 8, top: 8, bottom: 8 } : 8 },
-          plugins: {
-            legend: { display:false },
-            datalabels: {
-              anchor: 'center',
-              align: 'center',
-              color: '#fff',
-              font: { weight:'900', size: isMobile ? 13 : 15 },
-              formatter: v => v
-            },
-            tooltip: {
-              callbacks: { label: ctx => `${ctx.label}: ${ctx.raw}` }
-            }
-          },
-          scales: {
-            x: { beginAtZero: true, ticks: { precision:0 }, grid: { display:false }, max: Math.max(1, Math.ceil(Math.max(...data) * 1.08)) },
-            y: {
-              ticks: {
-                color: '#071225',
-                font: { weight: 800, size: isMobile ? 11 : 14 },
-                callback: function(value){
-                  const label = this.getLabelForValue(value);
-                  if (!isMobile) return label;
-
-                  // shorten the worst offender
-                  if (label === "Other (untracked)") return "Other";
-
-                  // optional: truncate anything very long
-                  return label.length > 14 ? label.slice(0, 12) + "…" : label;
-                }
-              },
-              grid: { display:false }
-            }
-          }
-        },
-        plugins: [ChartDataLabels]
-      });
-
-      // clicking any bar scrolls to its type panel if present
-      canvas.onclick = function(evt){
-        const pts = window._barsChart.getElementsAtEventForMode(
-          evt, 'nearest', { intersect: true }, false
-        );
-        if (!pts || !pts.length) return;
-
-        const idx = pts[0].index;
-        const type = labels[idx];
-
-        // 🔁 Route ALL bar clicks through one gate
-        openType(type);
-      };
-    }
-
-    // Populate summary area with per-type totals
-    function renderTypeSummary(groups){
-      const rows = Object.keys(groups).map(t => ({ type: t, total: groups[t].reduce((s,i)=>s+i.value,0) }));
-      rows.sort((a,b)=> b.total - a.total);
-      typeRowsEl.innerHTML = rows.map(r => `
-        <div class="typeRow">
-          <div class="label">${escapeHtml(r.type)}</div>
-          <div class="val">${r.total}</div>
-        </div>
-      `).join('');
-    }
-
-    // Build accordion: type panels; inside Track/Field/General -> categories as sub-panels.
-    function buildAccordion(groups){
-      eventsAccordion.innerHTML = '';
-      const types = Object.keys(groups).sort((a,b) => groups[b].reduce((s,i)=>s+i.value,0) - groups[a].reduce((s,i)=>s+i.value,0));
-      for (const type of types){
-        const isOther = type === "Other (untracked)";
-        const items = groups[type];
-        const typePanel = document.createElement('div');
-        typePanel.className = 'typePanel';
-        typePanel.setAttribute('data-type', type);
-        // Header
-        const header = document.createElement('div');
-        header.className = 'typeHeader';
-        header.innerHTML = `<div class="title">${escapeHtml(type)}</div><div class="meta">${items.length} • ${items.reduce((s,i)=>s+i.value,0)} pts</div>`;
-        if (!isOther) {
-          header.addEventListener('click', () => {
-            typePanel.classList.toggle('open');
-            document.querySelectorAll('.typePanel').forEach(p => { if (p !== typePanel) p.classList.remove('open'); });
-          });
-        } else {
-          // Make "Other" clickable, but NOT expandable — open popup instead
-          header.style.cursor = "pointer";
-          header.style.opacity = "0.85";
-
-          header.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openOtherModal();
-          });
-        }
-
-        // Body
-        const body = document.createElement('div');
-        body.className = 'typeBody';
-
-        if (['Track','Field','Sports'].includes(type)) {
-          // group by category
-          const byCat = {};
-          for (const it of items) {
-            const cat = it.category || 'uncategorized';
-            if (!byCat[cat]) byCat[cat] = [];
-            byCat[cat].push(it);
-          }
-          const cats = Object.keys(byCat).sort((a,b) => a.localeCompare(b));
-          for (const cat of cats){
-            const catPanel = document.createElement('div');
-            catPanel.className = 'categoryPanel';
-            const catHeader = document.createElement('div');
-            catHeader.className = 'categoryHeader';
-            const noCategoryLabel = ['ALL HOUSE', 'MS', 'HS', 'ES', 'EY', 'MS/HS'];
-            const upper = String(cat).toUpperCase();
-
-            let catLabel;
-            if (cat === 'uncategorized') {
-              catLabel = 'Uncategorized';
-            } else if (noCategoryLabel.includes(upper)) {
-              // Show the raw label (MS, HS, ES, EY, All House)
-              catLabel = String(cat);
-            } else {
-              // Normal categories A–F
-              catLabel = `Category ${cat}`;
-            }
-
-            catHeader.innerHTML = `
-              <b>${escapeHtml(catLabel)}</b>
-              <div style="color:var(--muted);font-weight:700">${byCat[cat].length} events</div>
-            `;
-            catHeader.addEventListener('click', () => catPanel.classList.toggle('open'));
-            const catBody = document.createElement('div');
-            catBody.className = 'categoryBody';
-            for (const ev of byCat[cat]) {
-              catBody.appendChild(makeEventRow(ev));
-            }
-            catPanel.appendChild(catHeader);
-            catPanel.appendChild(catBody);
-            body.appendChild(catPanel);
-          }
-        } else {
-          // flat list
-          for (const ev of items) body.appendChild(makeEventRow(ev));
-        }
-
-        typePanel.appendChild(header);
-        typePanel.appendChild(body);
-        eventsAccordion.appendChild(typePanel);
-      }
-    }
-
-    function makeEventRow(ev){
-      const row = document.createElement('div');
-      row.className = 'eventRow';
-
-      // place -> number (1/2/3/4...)
-      const m = String(ev.place || '').match(/\d+/);
-      const placeNum = m ? parseInt(m[0], 10) : 4; // default to "normal badge" look
-
-      function ordinal(n){
-        if (n % 100 >= 11 && n % 100 <= 13) return `${n}<sup>th</sup>`;
-        if (n % 10 === 1) return `${n}<sup>st</sup>`;
-        if (n % 10 === 2) return `${n}<sup>nd</sup>`;
-        if (n % 10 === 3) return `${n}<sup>rd</sup>`;
-        return `${n}<sup>th</sup>`;
-      }
-      const badgeText = ordinal(placeNum);
-
-      const total = window._houseTotal || 0;
-      const pct = total > 0 ? ((ev.value/total)*100).toFixed(1) + '%' : '0.0%';
-
-      row.innerHTML = `
-        <div class="eventLeft">
-          <div class="badge place-${placeNum}">${badgeText}</div>
-          <div class="eventTitle">
-            <b>${
-              noGenderLabel.includes(ev.type)
-                ? escapeHtml(ev.label)
-                : `${ev.gender ? escapeHtml(ev.gender) + ' ' : ''}${escapeHtml(ev.label)}`
-            }</b>
-          </div>
-        </div>
-        <div class="eventRight">
-          <div class="eventPts">${escapeHtml(String(ev.value))} pts</div>
-          <div class="eventPct">${pct}</div>
-        </div>
-      `;
-      return row;
-    }
-
-
-    // Utilities
-    function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
-    function openType(type){
-      if (type === "Other (untracked)") {
-        openOtherModal();
-        return;
-      }
-
-      const panel = document.querySelector(`.typePanel[data-type="${CSS.escape(type)}"]`);
-      if (!panel) return;
-
-      panel.classList.add("open");
-      document.querySelectorAll('.typePanel').forEach(p => { if (p !== panel) p.classList.remove('open'); });
-
-      panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
-
-    // CSS escape helper for query selector usage (simple)
-    function cssEscape(s){ return s.replace(/([ !"#$%&'()*+,.\/:;<=>?@[\\\]^`{|}~])/g,'\\$1'); }
-
-    // Boot
-    (async function init(){
-      const raw = await loadData();
-      const paired = preparePaired(raw);
-
-      // --- TRUE total from data.js (window.DATA) ---
-      const houseName = "Hope";
-      const idx = window.DATA?.houses?.indexOf(houseName) ?? -1;
-
-      const grossTotal = (idx >= 0) ? (window.DATA.totalPoints?.[idx] ?? 0) : 0;
-      const lostTotal  = (idx >= 0) ? (window.DATA.lostPoints?.[idx] ?? 0) : 0;
-
-      // ✅ Net total that should be displayed on the page
-      const trueTotal = Math.max(0, grossTotal - lostTotal);
-
-      // known total from your detailed events
-      const knownTotal = paired.reduce((s,p)=>s+p.value,0);
-
-      // compute untracked
-      const other = Math.max(0, trueTotal - knownTotal);
-
-      // add an "Other" bucket as a synthetic event + type
-      if (other > 0) {
-        paired.push({
-          label: "Other points (no breakdown yet)",
-          value: other,
-          type: "Other (untracked)",
-          category: null,
-          place: ""   // no medal
-        });
-      }
-
-      // IMPORTANT: set HOUSE TOTAL to the TRUE total
-      window._houseTotal = trueTotal;
-      houseTotalEl.textContent = trueTotal.toLocaleString();
-
-
-      const groups = groupByType(paired);
-      renderBars(groups);
-      renderTypeSummary(groups);
-      buildAccordion(groups);
-    })();
-
-    // expose rebuild function
-    window.rebuild = async function(){ init(); };
-
-    const otherModal = document.getElementById("otherModal");
-    const closeOtherModalBtn = document.getElementById("closeOtherModal");
-
-    function openOtherModal(){
-      otherModal.classList.remove("hidden");
-    }
-
-    function closeOtherModal(){
-      otherModal.classList.add("hidden");
-    }
-
-    closeOtherModalBtn.addEventListener("click", closeOtherModal);
-
-    // click outside card closes
-    otherModal.addEventListener("click", (e) => {
-      if (e.target === otherModal) closeOtherModal();
-    });
-
-    // ESC closes
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !otherModal.classList.contains("hidden")) closeOtherModal();
-    });
-
-  </script>
   <footer class="page-footer">
     Created by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini
   </footer>

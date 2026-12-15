@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <title>Sports Day House Points</title>
-  <link rel="stylesheet" href="../static/styles/style2.css?v=20123">
+  <link rel="stylesheet" href="../static/styles/style2.css?v=20261214">
   <link href="https://fonts.googleapis.com/css2?family=Shadows+Into+Light&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Shadows+Into+Light&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
-  <div class="top-banner text-banner">
+  <div class="top-banner text-banner" hidden>
     Congrats Joy for winning sports day for the third year in a row!
   </div>
   <header>
@@ -17,8 +17,22 @@
       <div class="title">Sports Day House Points</div>
       <img src="../logo.png" alt="BIS Logo" class="header-logo">
     </div>
-    <a href="index.html?v=20123"><button class="switch-btn">Bar View</button></a>
+    <button class="switch-btn" id="bar-btn">Bar View</button>
   </header>
+  <div class="data-controls">
+      <label for="year-select">Year</label>
+
+      <select id="year-select" disabled></select>
+
+      <button id="refresh-data" type="button" disabled>
+          Refresh Data
+      </button>
+
+      <span id="data-status" role="status">
+          Loading data...
+      </span>
+  </div>
+
   <div class="wrap">
     <div class="scene">
       <div id="row" class="row"></div>
@@ -27,10 +41,9 @@
   <div class="chart-caption">Click the flags!</div>
   <hr class="full-divider">
   <div id="eventResults"></div>
-  <script src="../events.js?v=20123"></script>
-  <script src="../data.js?v=20123"></script>
+  <script src="../static/data-loader.js?v=20261214"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-  <script src="../static/logic2.js?v=20123"></script>
+  <script src="../static/logic2.js?v=20261214"></script>
   <footer class="page-footer">
     Created by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini
   </footer>
@@ -55,7 +68,7 @@
   </aside>
 
   <div id="fb-backdrop" class="fb-backdrop" hidden></div>
-  <div id="popup-overlay">
+  <div id="popup-overlay" style="display:none">
     <div id="popup-box">
       <h2>Note about Drill, Deco, and March Past</h2>
       <p>We noticed that everybody thought that winning drill gets you 50 points, and that 2nd, 3rd and 4th give you 40, 30, and 20 respectively. However, after talking with the sports teachers, it turns out that your points are your score for that event. For example, if the judges score a house 43/50 in their drill, they will receive 43 points. Hope this prevents confusion!</p>

@@ -6,10 +6,11 @@
   <title>House Points</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-  <link rel="stylesheet" href="../static/styles/style.css?v=20123">
+  <link rel="stylesheet" href="../static/styles/style.css?v=20261214">
   <link href="https://fonts.googleapis.com/css2?family=Shadows+Into+Light&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
+<body>
 <div id="mobile-warning" class="mobile-warning hidden">
   <div class="mobile-warning-card">
     <strong>Desktop recommended</strong>
@@ -20,10 +21,8 @@
     <button id="dismiss-warning">Got it</button>
   </div>
 </div>
-<body>
-  <div class="top-banner text-banner">
+  <div class="top-banner text-banner" hidden>
     Congrats Joy for winning sports day for the third year in a row!
-  </div>
   </div>
   <header>
     <img src="../logo.jpg" alt="House Dashboard Logo" class="header-logo">
@@ -31,9 +30,22 @@
       Sports Day House Points
       <div class="subtitle">Created by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini</div>
     </div>
-    <button class="switch-btn" id="flags-btn">Flags View (Only for desktop)</button>
+    <button class="switch-btn" id="flags-btn" disabled>Flags View (Only for desktop)</button>
   </header>
   <main>
+    <div class="data-controls">
+        <label for="year-select">Year</label>
+
+        <select id="year-select" disabled></select>
+
+        <button id="refresh-data" type="button" disabled>
+            Refresh Data
+        </button>
+
+        <span id="data-status" role="status">
+            Loading data...
+        </span>
+    </div>
     <div class="chart-wrap">
       <div class="chart-container">
         <canvas id="housePointsChart"></canvas>
@@ -43,10 +55,9 @@
     <hr class="full-divider">
     <section id="eventResults"></section>
   </main>
-  <script src="../events.js?v=20123"></script>
-  <script src="../data.js?v=20123"></script>
+    <script src="../static/data-loader.js?v=20261214"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-  <script src="../static/logic.js?v=20123"></script>
+  <script src="../static/logic.js?v=20261214-3"></script>
   <!-- Feedback side panel -->
   <button id="fb-toggle" class="fb-toggle" aria-controls="fb-panel" aria-expanded="false">
     Have feedback or a bug?
@@ -68,7 +79,7 @@
   </aside>
 
   <div id="fb-backdrop" class="fb-backdrop" hidden></div>
-  <div id="popup-overlay">
+  <div id="popup-overlay" style="display:none">
     <div id="popup-box">
       <h2>Note about Drill, Deco, and March Past</h2>
       <p>We noticed that everybody thought that winning drill gets you 50 points, and that 2nd, 3rd and 4th give you 40, 30, and 20 respectively. However, after talking with the sports teachers, it turns out that your points are your score for that event. For example, if the judges score a house 43/50 in their drill, they will receive 43 points. Hope this prevents confusion!</p>
