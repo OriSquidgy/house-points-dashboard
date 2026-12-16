@@ -93,6 +93,59 @@ const yAxisIconPlugin = {
   }
 };
 
+let houseNavigationInProgress = false;
+
+function openHouseWithTransition(target, house, index) {
+  if (houseNavigationInProgress || !currentData) return;
+  const url = HouseData.urlFor(target, currentData.year);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.location.assign(url);
+    return;
+  }
+
+  const chart = window._houseChart;
+  const bar = chart?.getDatasetMeta(0).data[index];
+  if (!bar || !Element.prototype.animate) {
+    window.location.assign(url);
+    return;
+  }
+
+  houseNavigationInProgress = true;
+  const canvasRect = chart.canvas.getBoundingClientRect();
+  const scaleX = canvasRect.width / chart.width;
+  const scaleY = canvasRect.height / chart.height;
+  const bounds = bar.getProps(["x", "y", "base", "height"], true);
+  const left = canvasRect.left + Math.min(bounds.base, bounds.x) * scaleX;
+  const top = canvasRect.top + (bounds.y - bounds.height / 2) * scaleY;
+  const width = Math.max(1, Math.abs(bounds.x - bounds.base) * scaleX);
+  const height = Math.max(1, bounds.height * scaleY);
+  const colors = { Joy: "#d62b2b", Faith: "#f4c400", Peace: "#223f87", Hope: "#14a34a" };
+  const overlay = document.createElement("div");
+  overlay.className = "house-page-transition";
+  overlay.style.background = colors[house] || "#2563eb";
+  overlay.style.color = house === "Faith" ? "#422e00" : "#fff";
+  overlay.setAttribute("role", "status");
+  const label = document.createElement("span");
+  label.textContent = house;
+  overlay.append(label);
+  // Keep the transition visible when the graph is in native fullscreen.
+  (document.fullscreenElement || document.body).append(overlay);
+
+  overlay.animate([
+    { clipPath: `inset(${Math.max(0, top)}px ${Math.max(0, innerWidth - left - width)}px ${Math.max(0, innerHeight - top - height)}px ${Math.max(0, left)}px round 18px)` },
+    { clipPath: "inset(0px 0px 0px 0px round 0px)" }
+  ], { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" });
+  label.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }],
+    { duration: 220, delay: 160, fill: "both", easing: "ease-out" });
+  window.setTimeout(() => window.location.assign(url), 440);
+}
+
+// Back/forward cache restores the graph without a stale transition cover.
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll(".house-page-transition").forEach(element => element.remove());
+  houseNavigationInProgress = false;
+});
+
 function drawChart() {
   const canvas = document.getElementById('housePointsChart');
   if (!canvas) { console.error('Canvas not found'); return; }
@@ -307,7 +360,7 @@ function drawChart() {
         const idx = elements[0].index;
         const house = labels[idx];
         const target = linkMap[house] || pageMap[house] || null;
-        if (target && currentData) window.location.href = HouseData.urlFor(target, currentData.year);
+        if (target && currentData) openHouseWithTransition(target, house, idx);
       },
 
       onResize: (chart) => {

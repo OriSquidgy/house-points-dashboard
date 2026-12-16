@@ -1060,3 +1060,18 @@ body.graph-expanded { overflow: hidden; }
 .top-banner[hidden] {
     display: none;
 }
+
+/* Expand the selected house bar into a brief page transition. */
+.house-page-transition {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+}
+.house-page-transition span {
+    font-size: clamp(36px, 7vw, 80px);
+    font-weight: 800;
+    letter-spacing: -.03em;
+}
