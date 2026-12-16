@@ -1079,7 +1079,20 @@ body.graph-expanded { overflow: hidden; }
 
 
 /* A compact house-colour strip opens up into named navigation links. */
-header { position: relative; }
+header {
+    position: relative;
+    height: 80px;
+    font-size: 1.65rem;
+}
+header .subtitle { font-size: .78rem; }
+.header-logo {
+    width: 54px;
+    height: 54px;
+    margin-left: 16px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
 .house-strip {
     position: absolute;
     right: 20px;
@@ -1123,7 +1136,18 @@ header { position: relative; }
 .house-strip__link:hover span, .house-strip__link:focus-visible span { opacity: 1; transform: translateY(0); }
 .house-strip__link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 5px; }
 @media (max-width: 760px) {
-    header { padding-bottom: 34px; height: auto; min-height: 100px; }
+    header {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        gap: 12px;
+        padding: 10px 12px 34px;
+        height: auto;
+        min-height: 92px;
+        font-size: 1.15rem;
+    }
+    header .title { text-align: left; }
+    header .subtitle { font-size: .7rem; }
+    .header-logo { width: 44px; height: 44px; margin-left: 0; }
     .house-strip { right: 12px; width: 200px; }
 }
 @media (hover: none) {
