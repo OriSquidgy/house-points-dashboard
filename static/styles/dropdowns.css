@@ -35,3 +35,11 @@
 @media (prefers-reduced-motion: reduce) {
   .typePanel > .typeBody, .categoryPanel > .categoryBody, .dropdown-chevron { transition: none; }
 }
+
+/* Match house pages to the homepage typography and use solid total cards. */
+body[data-house] { font-family: system-ui, sans-serif; }
+body[data-house] button, body[data-house] select, body[data-house] input { font-family: inherit; }
+body[data-house="Joy"] .totalBox { background: #dc2626; color: #fff; }
+body[data-house="Faith"] .totalBox { background: #facc15; color: #422e00; }
+body[data-house="Peace"] .totalBox { background: #1e3a8a; color: #fff; }
+body[data-house="Hope"] .totalBox { background: #15803d; color: #fff; }
