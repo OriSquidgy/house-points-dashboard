@@ -1178,3 +1178,7 @@ header .subtitle { font-size: .78rem; }
 @media (max-width: 600px) {
     .data-controls .search-btn { flex-basis: 100%; }
 }
+
+
+/* Stretch house navigation across the entire header at every screen size. */
+header .house-strip { left: 0; right: 0; width: 100%; }
