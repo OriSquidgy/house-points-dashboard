@@ -48,7 +48,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   updateButtonUI();
   // tiny delay to allow CSS sizing
-  initializeDashboard();
+  const credits = document.getElementById("credits"); const footer = document.createElement("footer"); footer.className = "page-footer"; footer.append(credits); document.querySelector("main").append(footer); initializeDashboard();
 });
 
 const houseIcons = {
@@ -750,12 +750,12 @@ async function initializeDashboard() {
             const credits = document.getElementById("credits");
 
             if (credits) {
-              credits.textContent = year === 2025 ? "Created by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini" : "Created by Arihaan and Aayan"
+              credits.textContent = year === 2025 ? "Made by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini" : "Made by Arihaan and Aayan"
             }
 
             // Update chart caption
             document.querySelector(".chart-caption")
-                .textContent = "Click the bars!";
+                .textContent = "Hover over a bar to see its points. Click a bar to open that house’s page for points by event type and individual event results. Use the fullscreen button for a larger view.";
 
             // Historical victory banner
             document.querySelector(".top-banner").hidden =
