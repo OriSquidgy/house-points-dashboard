@@ -8,6 +8,13 @@ let currentData = null;
 const isMobile = window.matchMedia("(max-width: 768px)").matches;
 Chart.register(ChartDataLabels);
 
+// Anchor hover details at the visible bar tip rather than its centre.
+Chart.Tooltip.positioners.houseBarEnd = function(items) {
+  if (!items.length) return false;
+  const { x, y } = items[0].element.getProps(["x", "y"], true);
+  return { x, y };
+};
+
 window.addEventListener('DOMContentLoaded', () => {
   // hook bottom buttons if present
   const btnEarned = document.getElementById('btnToggleEarned');
@@ -335,7 +342,19 @@ function drawChart() {
           align: 'center'
         },
         datalabels: { display: true },
-        tooltip: { enabled: true, padding: 12, bodyFont: { size: 14, weight: '600' } }
+        tooltip: {
+          enabled: true,
+          position: 'houseBarEnd',
+          padding: 12,
+          caretPadding: 10,
+          bodyFont: { size: 14, weight: '600' },
+          footerFont: { size: 12, weight: '500' },
+          footerColor: '#cbd5e1',
+          footerMarginTop: 8,
+          callbacks: {
+            footer: () => 'Click to view house page'
+          }
+        }
       },
 
       scales: {
@@ -352,6 +371,10 @@ function drawChart() {
           ticks: { display: isMobile ? false : true, font: { size: isMobile ? 16 : 20, weight: '700' }, color: '#6b6b6b', padding: isMobile ? 6 : 12 },
           grid: { display: false }
         }
+      },
+
+      onHover: (event, elements, chart) => {
+        chart.canvas.style.cursor = elements.length ? 'pointer' : 'default';
       },
 
       // click anywhere on a bar to navigate to the mapped page
