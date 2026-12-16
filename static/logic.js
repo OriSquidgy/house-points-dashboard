@@ -776,3 +776,46 @@ async function initializeDashboard() {
     // Start the dashboard
     await start();
 }
+
+
+// Fullscreen the graph, with an in-page fallback for browsers without this API.
+document.addEventListener("DOMContentLoaded", () => {
+  const panel = document.getElementById("graph-panel");
+  const button = document.getElementById("graph-fullscreen");
+  const icon = button.querySelector("i");
+  const expanded = () => document.fullscreenElement === panel || panel.classList.contains("is-fullscreen");
+  const sync = () => {
+    const active = expanded();
+    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-label", active ? "Exit graph fullscreen" : "Enter graph fullscreen");
+    button.title = active ? "Exit fullscreen (Esc)" : "Enter fullscreen";
+    icon.className = active ? "fa-solid fa-compress" : "fa-solid fa-expand";
+    document.body.classList.toggle("graph-expanded", active);
+    requestAnimationFrame(() => window._houseChart?.resize());
+  };
+  const exitFallback = () => {
+    panel.classList.remove("is-fullscreen");
+    sync();
+    button.focus({ preventScroll: true });
+  };
+  button.addEventListener("click", async () => {
+    if (panel.classList.contains("is-fullscreen")) return exitFallback();
+    if (document.fullscreenElement === panel) {
+      await document.exitFullscreen();
+      return;
+    }
+    try {
+      if (!panel.requestFullscreen) throw new Error("Fullscreen unavailable");
+      await panel.requestFullscreen();
+    } catch {
+      panel.classList.add("is-fullscreen");
+    }
+    sync();
+  });
+  document.addEventListener("fullscreenchange", sync);
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (panel.classList.contains("is-fullscreen")) exitFallback();
+    else if (document.fullscreenElement === panel) document.exitFullscreen().catch(console.error);
+  });
+});

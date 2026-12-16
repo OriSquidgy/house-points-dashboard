@@ -6,7 +6,7 @@
   <title>House Points</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-  <link rel="stylesheet" href="../static/styles/style.css?v=20261214">
+  <link rel="stylesheet" href="../static/styles/style.css?v=20261216">
   <link href="https://fonts.googleapis.com/css2?family=Shadows+Into+Light&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -23,22 +23,29 @@
   </header>
   <main>
     <div class="data-controls">
-        <label for="year-select">Year</label>
-
-        <select id="year-select" disabled></select>
+        <div class="year-control">
+          <label for="year-select">School year</label>
+          <select id="year-select" disabled></select>
+        </div>
 
         <button id="refresh-data" type="button" disabled>
-            Refresh Data
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+            <span>Refresh data</span>
         </button>
 
         <span id="data-status" role="status">
             Loading data...
         </span>
     </div>
-    <div class="chart-wrap">
+    <div class="chart-wrap" id="graph-panel" role="region" aria-label="House points graph">
       <div class="chart-container">
         <canvas id="housePointsChart"></canvas>
+      </div>
+      <div class="chart-footer">
         <div class="chart-caption">Click the bars!</div>
+        <button id="graph-fullscreen" class="graph-fullscreen" type="button" aria-label="Enter graph fullscreen" aria-pressed="false" title="Enter fullscreen">
+          <i class="fa-solid fa-expand" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
     <hr class="full-divider">
@@ -46,7 +53,7 @@
   </main>
     <script src="../static/data-loader.js?v=20261214"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-  <script src="../static/logic.js?v=20261215"></script>
+  <script src="../static/logic.js?v=20261216"></script>
   <!-- Feedback side panel -->
   <button id="fb-toggle" class="fb-toggle" aria-controls="fb-panel" aria-expanded="false">
     Have feedback or a bug?

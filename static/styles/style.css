@@ -960,36 +960,91 @@ header .switch-btn:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin: 0 auto 20px;
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto 28px;
+    padding: 14px 18px;
+    background: #fff;
+    border: 1px solid #dfe5ee;
+    border-radius: 18px;
+    box-shadow: 0 4px 18px rgb(15 23 42 / 4%);
 }
-
-.data-controls select,
-.data-controls button {
+.year-control { display: flex; align-items: center; gap: 12px; }
+.year-control label { color: #64748b; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.data-controls select {
     font: inherit;
-    padding: 8px 14px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    padding: 10px 32px 10px 12px;
+    border: 1px solid #dbe3ee;
+    border-radius: 10px;
+    cursor: pointer;
 }
-
-.data-controls button {
+#refresh-data {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #2563eb;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
     background: #2563eb;
     color: white;
     cursor: pointer;
-    font-weight: 700;
+    transition: background .15s, box-shadow .15s;
 }
-
-.data-controls button:disabled,
-#flags-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+#refresh-data:hover:not(:disabled) { background: #1d4ed8; box-shadow: 0 3px 10px rgb(37 99 235 / 20%); }
+.data-controls :disabled { opacity: .55; cursor: wait; }
+#refresh-data:disabled i { animation: refresh-spin 1s linear infinite; }
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
+#data-status { margin-left: auto; color: #64748b; font-size: 13px; line-height: 1.6; }
+.data-controls :focus-visible, .graph-fullscreen:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+.chart-footer { display: flex; align-items: center; justify-content: center; position: relative; min-height: 60px; }
+.chart-footer .chart-caption { margin: 0; font-size: 28px; }
+.graph-fullscreen {
+    position: absolute;
+    right: 4px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #d8e0eb;
+    border-radius: 50%;
+    background: #fff;
+    color: #334155;
+    font-size: 17px;
+    box-shadow: 0 3px 12px rgb(15 23 42 / 8%);
+    cursor: pointer;
 }
-
-#data-status {
-    color: #475569;
-    font-size: 14px;
+.graph-fullscreen:hover { color: #2563eb; border-color: #93b4f8; background: #eff6ff; }
+.chart-wrap:fullscreen, .chart-wrap.is-fullscreen {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    padding: clamp(12px, 3vw, 40px);
+    background: #eef1f5;
+    display: flex;
+    flex-direction: column;
 }
+.chart-wrap.is-fullscreen { position: fixed; inset: 0; z-index: 10000; height: 100dvh; }
+.chart-wrap:fullscreen .chart-container, .chart-wrap.is-fullscreen .chart-container { flex: 1; min-height: 0; height: 0; }
+.chart-wrap:fullscreen .chart-footer, .chart-wrap.is-fullscreen .chart-footer { flex: 0 0 60px; }
+body.graph-expanded { overflow: hidden; }
+@media (max-width: 600px) {
+    .data-controls { gap: 12px; padding: 12px; border-radius: 14px; }
+    .year-control { flex: 1; gap: 8px; }
+    .year-control label { font-size: 10px; }
+    #refresh-data { padding: 10px 12px; }
+    #data-status { flex-basis: 100%; margin-left: 0; border-top: 1px solid #edf1f6; padding-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { #refresh-data:disabled i { animation: none; } }
 
 #data-notice {
     color: #92400e;
