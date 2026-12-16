@@ -1076,3 +1076,60 @@ body.graph-expanded { overflow: hidden; }
     font-weight: 800;
     letter-spacing: -.03em;
 }
+
+
+/* A compact house-colour strip opens up into named navigation links. */
+header { position: relative; }
+.house-strip {
+    position: absolute;
+    right: 20px;
+    bottom: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    width: 220px;
+    height: 38px;
+    z-index: 2;
+}
+.house-strip__link {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .01em;
+    transition: flex 260ms cubic-bezier(.22, 1, .36, 1);
+}
+.house-strip__link::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 7px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--house-colour);
+    transition: height 260ms cubic-bezier(.22, 1, .36, 1), bottom 260ms ease;
+}
+.house-strip__link span { position: relative; opacity: 0; transform: translateY(4px); transition: opacity 180ms ease, transform 260ms ease; }
+.house-strip__link--joy { --house-colour: #d62b2b; }
+.house-strip__link--faith { --house-colour: #f4c400; color: #422e00; }
+.house-strip__link--peace { --house-colour: #294ca5; }
+.house-strip__link--hope { --house-colour: #14a34a; }
+.house-strip__link:hover, .house-strip__link:focus-visible { flex: 2; }
+.house-strip__link:hover::before, .house-strip__link:focus-visible::before { height: 30px; bottom: 4px; }
+.house-strip__link:hover span, .house-strip__link:focus-visible span { opacity: 1; transform: translateY(0); }
+.house-strip__link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 5px; }
+@media (max-width: 760px) {
+    header { padding-bottom: 34px; height: auto; min-height: 100px; }
+    .house-strip { right: 12px; width: 200px; }
+}
+@media (hover: none) {
+    .house-strip__link::before { height: 28px; bottom: 5px; }
+    .house-strip__link span { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .house-strip__link, .house-strip__link::before, .house-strip__link span { transition: none; }
+}

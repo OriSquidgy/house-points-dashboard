@@ -689,6 +689,9 @@ async function initializeDashboard() {
 
     // Retrieve and display a particular year
     async function update(year, force = false) {
+        document.querySelectorAll("[data-house-link]").forEach(link => {
+            link.href = HouseData.urlFor(link.href, year);
+        });
 
         select.disabled = true;
         refresh.disabled = true;
