@@ -687,7 +687,7 @@
     // LIVE DATA AND YEAR SWITCHING
     // ========================================
 
-    async function update(year) {
+    async function update(year, force = false) {
 
         select.disabled = true;
         refresh.disabled = true;
@@ -698,7 +698,7 @@
 
         try {
 
-            const next = await HouseData.load(year);
+            const next = await HouseData.load(year, { force });
 
             renderHouse(next);
 
@@ -828,7 +828,7 @@
     refresh.addEventListener("click", () => {
 
         if (config) {
-            update(Number(select.value));
+            update(Number(select.value), true);
         } else {
             initializeDashboard();
         }

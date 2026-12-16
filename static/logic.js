@@ -8,6 +8,13 @@ let currentData = null;
 const isMobile = window.matchMedia("(max-width: 768px)").matches;
 Chart.register(ChartDataLabels);
 
+// Anchor hover details at the visible bar tip rather than its centre.
+Chart.Tooltip.positioners.houseBarEnd = function(items) {
+  if (!items.length) return false;
+  const { x, y } = items[0].element.getProps(["x", "y"], true);
+  return { x, y };
+};
+
 window.addEventListener('DOMContentLoaded', () => {
   // hook bottom buttons if present
   const btnEarned = document.getElementById('btnToggleEarned');
@@ -92,6 +99,59 @@ const yAxisIconPlugin = {
     ctx.restore();
   }
 };
+
+let houseNavigationInProgress = false;
+
+function openHouseWithTransition(target, house, index) {
+  if (houseNavigationInProgress || !currentData) return;
+  const url = HouseData.urlFor(target, currentData.year);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.location.assign(url);
+    return;
+  }
+
+  const chart = window._houseChart;
+  const bar = chart?.getDatasetMeta(0).data[index];
+  if (!bar || !Element.prototype.animate) {
+    window.location.assign(url);
+    return;
+  }
+
+  houseNavigationInProgress = true;
+  const canvasRect = chart.canvas.getBoundingClientRect();
+  const scaleX = canvasRect.width / chart.width;
+  const scaleY = canvasRect.height / chart.height;
+  const bounds = bar.getProps(["x", "y", "base", "height"], true);
+  const left = canvasRect.left + Math.min(bounds.base, bounds.x) * scaleX;
+  const top = canvasRect.top + (bounds.y - bounds.height / 2) * scaleY;
+  const width = Math.max(1, Math.abs(bounds.x - bounds.base) * scaleX);
+  const height = Math.max(1, bounds.height * scaleY);
+  const colors = { Joy: "#d62b2b", Faith: "#f4c400", Peace: "#223f87", Hope: "#14a34a" };
+  const overlay = document.createElement("div");
+  overlay.className = "house-page-transition";
+  overlay.style.background = colors[house] || "#2563eb";
+  overlay.style.color = house === "Faith" ? "#422e00" : "#fff";
+  overlay.setAttribute("role", "status");
+  const label = document.createElement("span");
+  label.textContent = house;
+  overlay.append(label);
+  // Keep the transition visible when the graph is in native fullscreen.
+  (document.fullscreenElement || document.body).append(overlay);
+
+  overlay.animate([
+    { clipPath: `inset(${Math.max(0, top)}px ${Math.max(0, innerWidth - left - width)}px ${Math.max(0, innerHeight - top - height)}px ${Math.max(0, left)}px round 18px)` },
+    { clipPath: "inset(0px 0px 0px 0px round 0px)" }
+  ], { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" });
+  label.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }],
+    { duration: 220, delay: 160, fill: "both", easing: "ease-out" });
+  window.setTimeout(() => window.location.assign(url), 440);
+}
+
+// Back/forward cache restores the graph without a stale transition cover.
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll(".house-page-transition").forEach(element => element.remove());
+  houseNavigationInProgress = false;
+});
 
 function drawChart() {
   const canvas = document.getElementById('housePointsChart');
@@ -282,7 +342,19 @@ function drawChart() {
           align: 'center'
         },
         datalabels: { display: true },
-        tooltip: { enabled: true, padding: 12, bodyFont: { size: 14, weight: '600' } }
+        tooltip: {
+          enabled: true,
+          position: 'houseBarEnd',
+          padding: 12,
+          caretPadding: 10,
+          bodyFont: { size: 14, weight: '600' },
+          footerFont: { size: 12, weight: '500' },
+          footerColor: '#cbd5e1',
+          footerMarginTop: 8,
+          callbacks: {
+            footer: () => 'Click to view house page'
+          }
+        }
       },
 
       scales: {
@@ -301,13 +373,17 @@ function drawChart() {
         }
       },
 
+      onHover: (event, elements, chart) => {
+        chart.canvas.style.cursor = elements.length ? 'pointer' : 'default';
+      },
+
       // click anywhere on a bar to navigate to the mapped page
       onClick: (evt, elements) => {
         if (!elements || elements.length === 0) return;
         const idx = elements[0].index;
         const house = labels[idx];
         const target = linkMap[house] || pageMap[house] || null;
-        if (target && currentData) window.location.href = HouseData.urlFor(target, currentData.year);
+        if (target && currentData) openHouseWithTransition(target, house, idx);
       },
 
       onResize: (chart) => {
@@ -339,19 +415,13 @@ function drawChart() {
     /* ===============================
        SEARCH TOOLBAR
     =============================== */
-    const toolbar = document.createElement("div");
-    toolbar.className = "event-toolbar";
-    toolbar.innerHTML = `
-      <button id="openSearch" class="search-btn"><i class="fa-solid fa-magnifying-glass"></i> Search events</button>
-    `;
-    container.appendChild(toolbar);
-
     const searchBar = document.createElement("div");
     searchBar.id = "searchBar";
     searchBar.className = "search-bar hidden";
     searchBar.innerHTML = `
       <input
         id="eventSearchInput"
+        aria-label="Search event results"
         type="text"
         placeholder="Search by event, house, category, or gender..."
       />
@@ -544,12 +614,23 @@ function drawChart() {
     const openSearchBtn = document.getElementById("openSearch");
     const searchInput = document.getElementById("eventSearchInput");
 
-    openSearchBtn.addEventListener("click", () => {
-      searchBar.classList.toggle("hidden");
+    openSearchBtn.disabled = false;
+    openSearchBtn.setAttribute("aria-expanded", "false");
+    // Rebind on each render so refresh/year changes use the current results.
+    openSearchBtn.onclick = () => {
+      const opening = searchBar.classList.contains("hidden");
+      searchBar.classList.toggle("hidden", !opening);
+      openSearchBtn.setAttribute("aria-expanded", String(opening));
       searchInput.value = "";
-      searchInput.focus();
       panels.forEach(p => p.style.display = "");
-    });
+      if (opening) {
+        searchInput.focus({ preventScroll: true });
+        searchBar.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "center"
+        });
+      }
+    };
 
     searchInput.addEventListener("input", () => {
       const q = searchInput.value.toLowerCase();
@@ -635,7 +716,10 @@ async function initializeDashboard() {
     let config;
 
     // Retrieve and display a particular year
-    async function update(year) {
+    async function update(year, force = false) {
+        document.querySelectorAll("[data-house-link]").forEach(link => {
+            link.href = HouseData.urlFor(link.href, year);
+        });
 
         select.disabled = true;
         refresh.disabled = true;
@@ -645,7 +729,7 @@ async function initializeDashboard() {
         try {
 
             // Retrieve JSON
-            const next = await HouseData.load(year);
+            const next = await HouseData.load(year, { force });
 
             const firstLoad = !currentData;
 
@@ -766,7 +850,7 @@ async function initializeDashboard() {
     refresh.addEventListener("click", () => {
 
         if (config) {
-            update(Number(select.value));
+            update(Number(select.value), true);
         } else {
             start();
         }
@@ -776,3 +860,46 @@ async function initializeDashboard() {
     // Start the dashboard
     await start();
 }
+
+
+// Fullscreen the graph, with an in-page fallback for browsers without this API.
+document.addEventListener("DOMContentLoaded", () => {
+  const panel = document.getElementById("graph-panel");
+  const button = document.getElementById("graph-fullscreen");
+  const icon = button.querySelector("i");
+  const expanded = () => document.fullscreenElement === panel || panel.classList.contains("is-fullscreen");
+  const sync = () => {
+    const active = expanded();
+    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-label", active ? "Exit graph fullscreen" : "Enter graph fullscreen");
+    button.title = active ? "Exit fullscreen (Esc)" : "Enter fullscreen";
+    icon.className = active ? "fa-solid fa-compress" : "fa-solid fa-expand";
+    document.body.classList.toggle("graph-expanded", active);
+    requestAnimationFrame(() => window._houseChart?.resize());
+  };
+  const exitFallback = () => {
+    panel.classList.remove("is-fullscreen");
+    sync();
+    button.focus({ preventScroll: true });
+  };
+  button.addEventListener("click", async () => {
+    if (panel.classList.contains("is-fullscreen")) return exitFallback();
+    if (document.fullscreenElement === panel) {
+      await document.exitFullscreen();
+      return;
+    }
+    try {
+      if (!panel.requestFullscreen) throw new Error("Fullscreen unavailable");
+      await panel.requestFullscreen();
+    } catch {
+      panel.classList.add("is-fullscreen");
+    }
+    sync();
+  });
+  document.addEventListener("fullscreenchange", sync);
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (panel.classList.contains("is-fullscreen")) exitFallback();
+    else if (document.fullscreenElement === panel) document.exitFullscreen().catch(console.error);
+  });
+});

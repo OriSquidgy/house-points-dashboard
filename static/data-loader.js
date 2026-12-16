@@ -8,6 +8,49 @@ window.HouseData = (() => {
         document.currentScript.src
     );
 
+    // sessionStorage survives page navigation and reloads within this tab.
+    const cachePrefix = "house-points:session:v1:";
+    const memory = new Map();
+    const pending = new Map();
+
+    function readCache(key, validate) {
+        if (memory.has(key)) return memory.get(key);
+        try {
+            const raw = sessionStorage.getItem(cachePrefix + key);
+            if (raw !== null) {
+                const value = JSON.parse(raw);
+                validate(value);
+                memory.set(key, value);
+                return value;
+            }
+        } catch {
+            // Storage can be blocked or contain an outdated/invalid entry.
+            try { sessionStorage.removeItem(cachePrefix + key); } catch {}
+        }
+        return undefined;
+    }
+
+    async function cached(key, fetchValue, validate, force) {
+        if (!force) {
+            const value = readCache(key, validate);
+            if (value !== undefined) return value;
+        }
+        if (pending.has(key)) return pending.get(key);
+        const request = (async () => {
+            const value = await fetchValue();
+            validate(value);
+            memory.set(key, value);
+            try { sessionStorage.setItem(cachePrefix + key, JSON.stringify(value)); } catch {}
+            return value;
+        })();
+        pending.set(key, request);
+        try {
+            return await request;
+        } finally {
+            pending.delete(key);
+        }
+    }
+
     async function getJSON(name) {
         const response = await fetch(
             new URL(name, base),
@@ -23,18 +66,18 @@ window.HouseData = (() => {
         return response.json();
     }
 
-    async function config() {
-        const c = await getJSON("years.json");
-
+    function validateConfig(c) {
         if (
-            !Array.isArray(c.years) ||
+            !c || !Array.isArray(c.years) ||
             !c.years.every(Number.isInteger) ||
             !c.years.includes(c.defaultYear)
         ) {
             throw new Error("Invalid year configuration");
         }
+    }
 
-        return c;
+    async function config({ force = false } = {}) {
+        return cached("config", () => getJSON("years.json"), validateConfig, force);
     }
 
     function selected(c) {
@@ -73,15 +116,9 @@ window.HouseData = (() => {
         return data;
     }
 
-    async function load(year) {
-        if (!Number.isInteger(year)) {
-            throw new Error("Invalid year");
-        }
-
-        const d = await getLiveData(year);
-
+    function validateData(d, year) {
         if (
-            d.year !== year ||
+            !d || d.year !== year ||
             !Array.isArray(d.houses) ||
             !Array.isArray(d.events) ||
             d.houses.length !== 4 ||
@@ -99,7 +136,18 @@ window.HouseData = (() => {
             throw new Error("Invalid dashboard data");
         }
 
-        return d;
+    }
+
+    async function load(year, { force = false } = {}) {
+        if (!Number.isInteger(year)) {
+            throw new Error("Invalid year");
+        }
+        return cached(
+            `year:${year}`,
+            () => getLiveData(year),
+            data => validateData(data, year),
+            force
+        );
     }
 
     function urlFor(path, year) {
