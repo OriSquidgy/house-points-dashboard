@@ -452,7 +452,7 @@ async function initializeDashboard() {
 
   let config;
 
-  async function update(year) {
+  async function update(year, force = false) {
 
     select.disabled = true;
     refresh.disabled = true;
@@ -463,7 +463,7 @@ async function initializeDashboard() {
 
     try {
 
-      const next = await HouseData.load(year);
+      const next = await HouseData.load(year, { force });
       const firstLoad = !currentData;
 
       currentData = next;
@@ -595,7 +595,7 @@ async function initializeDashboard() {
   refresh.addEventListener("click", () => {
 
     if (config) {
-      update(Number(select.value));
+      update(Number(select.value), true);
     } else {
       start();
     }
