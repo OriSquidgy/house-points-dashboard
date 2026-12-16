@@ -663,6 +663,12 @@ async function initializeDashboard() {
 
             select.value = String(year);
 
+            const credits = document.getElementById("credits");
+
+            if (credits) {
+              credits.textContent = year === 2025 ? "Created by Arihaan and Aayan, with design input from Aashi and data gathering from Mrini" : "Created by Arihaan and Aayan"
+            }
+
             // Update chart caption
             document.querySelector(".chart-caption")
                 .textContent = "Click the bars!";
