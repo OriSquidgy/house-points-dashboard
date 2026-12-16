@@ -392,19 +392,13 @@ function drawChart() {
     /* ===============================
        SEARCH TOOLBAR
     =============================== */
-    const toolbar = document.createElement("div");
-    toolbar.className = "event-toolbar";
-    toolbar.innerHTML = `
-      <button id="openSearch" class="search-btn"><i class="fa-solid fa-magnifying-glass"></i> Search events</button>
-    `;
-    container.appendChild(toolbar);
-
     const searchBar = document.createElement("div");
     searchBar.id = "searchBar";
     searchBar.className = "search-bar hidden";
     searchBar.innerHTML = `
       <input
         id="eventSearchInput"
+        aria-label="Search event results"
         type="text"
         placeholder="Search by event, house, category, or gender..."
       />
@@ -597,12 +591,23 @@ function drawChart() {
     const openSearchBtn = document.getElementById("openSearch");
     const searchInput = document.getElementById("eventSearchInput");
 
-    openSearchBtn.addEventListener("click", () => {
-      searchBar.classList.toggle("hidden");
+    openSearchBtn.disabled = false;
+    openSearchBtn.setAttribute("aria-expanded", "false");
+    // Rebind on each render so refresh/year changes use the current results.
+    openSearchBtn.onclick = () => {
+      const opening = searchBar.classList.contains("hidden");
+      searchBar.classList.toggle("hidden", !opening);
+      openSearchBtn.setAttribute("aria-expanded", String(opening));
       searchInput.value = "";
-      searchInput.focus();
       panels.forEach(p => p.style.display = "");
-    });
+      if (opening) {
+        searchInput.focus({ preventScroll: true });
+        searchBar.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "center"
+        });
+      }
+    };
 
     searchInput.addEventListener("input", () => {
       const q = searchInput.value.toLowerCase();
