@@ -1182,3 +1182,16 @@ header .subtitle { font-size: .78rem; }
 
 /* Stretch house navigation across the entire header at every screen size. */
 header .house-strip { left: 0; right: 0; width: 100%; }
+
+
+/* Keep graph instructions readable and consistent with the dashboard. */
+.chart-footer .chart-caption {
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.65;
+    color: #64748b;
+    opacity: 1;
+    padding: 12px 60px 12px 12px;
+    max-width: 850px;
+}
+.page-footer .subtitle { font-size: 12px; font-weight: 400; letter-spacing: 0; }
