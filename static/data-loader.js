@@ -9,7 +9,7 @@ window.HouseData = (() => {
     );
 
     // sessionStorage survives page navigation and reloads within this tab.
-    const cachePrefix = "house-points:session:v1:";
+    const cachePrefix = "house-points:session:v2:";
     const memory = new Map();
     const pending = new Map();
 
@@ -144,10 +144,60 @@ window.HouseData = (() => {
         }
         return cached(
             `year:${year}`,
-            () => getLiveData(year),
-            data => validateData(data, year),
+            async () => {
+                const data = await getLiveData(year);
+                // Record retrieval time only after a successful API response.
+                return { ...data, retrievedAt: Date.now() };
+            },
+            data => {
+                validateData(data, year);
+                if (!Number.isFinite(data.retrievedAt) || data.retrievedAt <= 0) {
+                    throw new Error("Invalid retrieval timestamp");
+                }
+            },
             force
         );
+    }
+
+    let freshnessTimer;
+
+    // The status element is shared by every dashboard and house page.
+    function showFreshness(status, data, activeYear, errorMessage = "") {
+        clearInterval(freshnessTimer);
+
+        if (!data) {
+            status.textContent = errorMessage || "Data retrieval time unavailable.";
+            return;
+        }
+
+        const timestamp = Number(data.retrievedAt);
+        const validTime = Number.isFinite(timestamp) && timestamp > 0;
+
+        status.textContent = (errorMessage ? errorMessage + " " : "") +
+            (validTime
+                ? "Data last retrieved: " + new Date(timestamp).toLocaleString()
+                : "Data retrieval time unavailable.");
+
+        // Historical scores do not need a stale-data warning.
+        if (data.year !== activeYear || !validTime) return;
+
+        const warning = document.createElement("span");
+        warning.style.cssText = "margin-inline-start:8px;color:#b91c1c;font-weight:600;font-size:inherit;";
+        warning.title = "Scores may be outdated. Press Refresh Data to get the latest results.";
+        status.append(warning);
+
+        const updateWarning = () => {
+            const hours = Math.floor(Math.max(0, Date.now() - timestamp) / 3600000);
+            const message = hours >= 1
+                ? "⚠︎ " + hours + "h+ old — refresh for latest scores."
+                : "";
+            // Avoid repeated screen-reader announcements and DOM updates.
+            if (warning.textContent !== message) warning.textContent = message;
+            warning.hidden = hours < 1;
+        };
+
+        updateWarning();
+        freshnessTimer = setInterval(updateWarning, 30000);
     }
 
     function urlFor(path, year) {
@@ -160,6 +210,7 @@ window.HouseData = (() => {
         config,
         selected,
         load,
+        showFreshness,
         urlFor
     };
 

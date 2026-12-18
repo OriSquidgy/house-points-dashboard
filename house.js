@@ -723,22 +723,7 @@
                 year
             );
 
-            if (
-                next.lastUpdated &&
-                !isNaN(Date.parse(next.lastUpdated))
-            ) {
-
-                status.textContent =
-                    "Data last updated: " +
-                    new Date(next.lastUpdated)
-                        .toLocaleString();
-
-            } else {
-
-                status.textContent =
-                    "Data loaded (timestamp unavailable)";
-
-            }
+            HouseData.showFreshness(status, next, config.defaultYear);
 
         } catch (error) {
 
@@ -769,12 +754,8 @@
 
             }
 
-            status.textContent =
-                "Could not load data. " +
-                (previous
-                    ? `Showing ${previous.year}. `
-                    : "") +
-                "Try Refresh Data.";
+            HouseData.showFreshness(status, previous, config?.defaultYear,
+                "Could not load data. " + (previous ? `Showing ${previous.year}. ` : "") + "Try Refresh Data.");
 
         } finally {
 

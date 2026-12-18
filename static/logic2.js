@@ -504,18 +504,8 @@ async function initializeDashboard() {
           .style.display = "flex";
       }
 
-      // Timestamp
-      if (
-        next.lastUpdated &&
-        !isNaN(Date.parse(next.lastUpdated))
-      ) {
-        status.textContent =
-          "Data last updated: " +
-          new Date(next.lastUpdated).toLocaleString();
-      } else {
-        status.textContent =
-          "Data loaded (timestamp unavailable)";
-      }
+      // Retrieval timestamp and stale-data warning
+      HouseData.showFreshness(status, next, config.defaultYear);
 
     } catch (error) {
 
@@ -538,12 +528,8 @@ async function initializeDashboard() {
         document.getElementById("eventResults").replaceChildren();
       }
 
-      status.textContent =
-        "Could not load data. " +
-        (currentData
-          ? `Showing ${currentData.year}. `
-          : "") +
-        "Try Refresh Data.";
+      HouseData.showFreshness(status, currentData, config?.defaultYear,
+          "Could not load data. " + (currentData ? `Showing ${currentData.year}. ` : "") + "Try Refresh Data.");
 
     } finally {
 
