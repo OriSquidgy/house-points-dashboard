@@ -492,9 +492,42 @@ async function initializeDashboard() {
         .textContent = "Click the flags!";
 
       // Historical banner
-      document.querySelector(".top-banner").hidden =
-        year !== 2025;
+      const banner = document.querySelector(".top-banner");
 
+      banner.hidden = year !== 2025 && year !== 2026;
+
+      if (year === 2026) {
+          banner.textContent =
+              "Congrats Peace for winning Sports Day 2026!";
+          banner.style.background = "#223f87";
+
+          // Trigger blue confetti once per page visit
+          if (!banner.dataset.celebrated2026 &&
+              typeof window.confetti === "function") {
+
+              banner.dataset.celebrated2026 = "true";
+
+              confetti({
+                  particleCount: 1000,
+                  spread: 140,
+                  startVelocity: 55,
+                  scalar: 1.6,
+                  gravity: 0.9,
+                  origin: { y: 0.55 },
+                  colors: [
+                      "#223f87",
+                      "#2563eb",
+                      "#60a5fa"
+                  ],
+                  disableForReducedMotion: true
+              });
+          }
+
+      } else if (year === 2025) {
+          banner.textContent =
+              "Congrats Joy for winning sports day for the third year in a row!";
+          banner.style.background = "";
+      }
       // Historical popup
       if (year !== 2025) {
         document.getElementById("popup-overlay")
